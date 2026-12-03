@@ -3,4 +3,4 @@
 WordPress plugin for Seedling to Canopy, Zingira Pesa's youth mentorship programme (My Canopy at zingirapesa.com/canopy/).
 
 - Plugin source: this folder
-- Installable zip: `dist/zingira-canopy.zip` (version 1.4.3)
+- Installable zip: `dist/zingira-canopy.zip` (version 1.4.4)

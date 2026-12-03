@@ -70,9 +70,19 @@ final class Zingira_Canopy_Admin {
 			$phone = Zingira_Canopy::phone( isset( $f['WhatsApp'] ) ? $f['WhatsApp'] : '' );
 			$st    = (string) get_post_meta( $p->ID, '_zcan_app', true );
 			$uid   = (int) get_post_meta( $p->ID, '_zcan_uid', true );
+			if ( $uid && ! get_userdata( $uid ) ) {
+				/* The account was deleted: the application is open again. */
+				$uid = 0;
+				delete_post_meta( $p->ID, '_zcan_uid' );
+				if ( 'notnow' !== $st ) {
+					$st = 'new';
+					update_post_meta( $p->ID, '_zcan_app', 'new' );
+				}
+			}
 			if ( ! $uid && $phone ) {
 				$u = Zingira_Canopy::user_by_phone( $phone );
-				if ( $u ) {
+				$fits = $u && ! get_user_meta( $u->ID, '_zcan_off', true ) && ( $mentor ? Zingira_Canopy::is_mentor( $u->ID ) : Zingira_Canopy::is_mentee( $u->ID ) );
+				if ( $fits ) {
 					$uid = (int) $u->ID;
 					update_post_meta( $p->ID, '_zcan_uid', $uid );
 					if ( '' === $st || 'new' === $st || 'invited' === $st ) {
