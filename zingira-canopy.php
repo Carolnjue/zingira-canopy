@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Zingira Canopy
  * Description:       Seedling to Canopy mentorship platform: applications, one-click acceptance, personal welcome links, mentee profiles, six 90-day pathways, mentor assignment and review, sessions, certificates and sponsor reporting. Works alongside Pentarch Live Edit.
- * Version:           1.3.0
+ * Version:           1.3.1
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Pentarch Systems Solutions for Zingira Pesa
@@ -18,7 +18,7 @@ require_once __DIR__ . '/includes/admin.php';
 
 final class Zingira_Canopy {
 
-	const VERSION = '1.3.0';
+	const VERSION = '1.3.1';
 	const NS      = 'canopy/v1';
 	const WORK    = 'canopy_work';
 	const COHORT  = 'canopy_cohort';
@@ -100,7 +100,7 @@ final class Zingira_Canopy {
 		add_rewrite_rule( '^' . self::BASE . '/certificate/([a-z0-9]{12,40})/?$', 'index.php?zcan=cert&zcan_key=$matches[1]', 'top' );
 		add_rewrite_rule( '^join/([A-Za-z0-9]{12})/?$', 'index.php?zcan=app&zcan_key=$matches[1]', 'top' );
 		add_rewrite_rule( '^' . self::BASE . '/photo/([0-9]+)/?$', 'index.php?zcan=photo&zcan_key=$matches[1]', 'top' );
-		add_rewrite_rule( '^' . self::BASE . '/app\\.webmanifest$', 'index.php?zcan=manifest', 'top' );
+		add_rewrite_rule( '^' . self::BASE . '/app\\.webmanifest/?$', 'index.php?zcan=manifest', 'top' );
 		if ( get_option( 'zcan_rw' ) !== self::VERSION ) {
 			flush_rewrite_rules( false );
 			update_option( 'zcan_rw', self::VERSION );
@@ -438,13 +438,14 @@ final class Zingira_Canopy {
 		$name   = $u ? trim( $u->display_name ) : '';
 		$mentor = self::is_mentor( $uid ) && ! self::is_mentee( $uid );
 		$s      = self::settings();
+		$home   = preg_replace( '#^https?://#', '', home_url( '/' . self::BASE ) );
 		if ( $u && in_array( 'canopy_manager', (array) $u->roles, true ) ) {
-			return 'Hello ' . $name . ",\n\nYou now have access to manage *Seedling to Canopy* from My Canopy: applications, mentees, mentors, reports and settings.\n\n*To get started (2 minutes):*\n1. Open your personal link: " . $link . "\n2. Choose a password\n3. After that, sign in at " . home_url( '/' . self::BASE . '/' ) . " with your WhatsApp number and password\n\nThe link works for " . self::TOKEN_DAYS . " days.\n\nZingira Pesa";
+			return 'Hello ' . $name . ",\n\nYou now have access to manage *Seedling to Canopy* from My Canopy: applications, mentees, mentors, reports and settings.\n\n*To get started (2 minutes):*\n1. Open your personal link: " . $link . "\n2. Choose a password\n3. After that, log in any time at " . $home . " with your WhatsApp number and password\n\nThe link works until you choose your password (up to " . self::TOKEN_DAYS . " days).\n\nZingira Pesa";
 		}
 		if ( $mentor ) {
-			return 'Hello ' . $name . ",\n\nThank you for joining *Seedling to Canopy* as a mentor.\n\n*Your next step (2 minutes):*\n1. Open your personal link: " . $link . "\n2. Choose a password\n3. Meet your mentees on your My Canopy page\n\nThe link works for " . self::TOKEN_DAYS . " days.\n\n" . $s['sender'] . "\nZingira Pesa";
+			return 'Hello ' . $name . ",\n\nThank you for joining *Seedling to Canopy* as a mentor.\n\n*Your next step (2 minutes):*\n1. Open your personal link: " . $link . "\n2. Choose a password\n3. Meet your mentees on your My Canopy page\n\nThe link works until you choose your password (up to " . self::TOKEN_DAYS . " days). After that, log in any time at " . $home . " with your WhatsApp number and password.\n\n" . $s['sender'] . "\nZingira Pesa";
 		}
-		return 'Hello ' . $name . ",\n\nCongratulations! You have been accepted into *Seedling to Canopy*, Zingira Pesa's youth mentorship programme.\n\n*Your next step (5 minutes):*\n1. Open your personal link: " . $link . "\n2. Choose a password\n3. Confirm your Mentorship Profile\n\nThe link works for " . self::TOKEN_DAYS . " days. Your mentor will then confirm the time of your first 30-minute session.\n\n" . $s['sender'] . "\nZingira Pesa";
+		return 'Hello ' . $name . ",\n\nCongratulations! You have been accepted into *Seedling to Canopy*, Zingira Pesa's youth mentorship programme.\n\n*Your next step (5 minutes):*\n1. Open your personal link: " . $link . "\n2. Choose a password\n3. Tell us a little about yourself (no experience needed)\n\nThe link works until you choose your password (up to " . self::TOKEN_DAYS . " days). After that, log in any time at " . $home . " with your WhatsApp number and password.\n\nYour mentor will then confirm the time of your first 30-minute session.\n\n" . $s['sender'] . "\nZingira Pesa";
 	}
 
 	/* Issue a link, email it if possible, and return the WhatsApp message link. */
@@ -602,7 +603,7 @@ final class Zingira_Canopy {
 <meta property="og:title" content="My Canopy · Seedling to Canopy">
 <meta property="og:description" content="Zingira Pesa's youth mentorship programme.">
 <meta name="theme-color" content="#11303F">
-<link rel="manifest" href="<?php echo esc_url( home_url( '/' . self::BASE . '/app.webmanifest' ) ); ?>">
+<link rel="manifest" href="<?php echo esc_url( home_url( '/' . self::BASE . '/app.webmanifest/' ) ); ?>">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="My Canopy">
 <?php if ( get_site_icon_url() ) : ?><link rel="icon" href="<?php echo esc_url( get_site_icon_url( 32 ) ); ?>"><link rel="apple-touch-icon" href="<?php echo esc_url( get_site_icon_url( 180 ) ); ?>"><?php endif; ?>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
