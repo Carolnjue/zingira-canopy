@@ -1,0 +1,712 @@
+/* Zingira Canopy · My Canopy app */
+(function () {
+	'use strict';
+	var C = window.ZCAN || {};
+	var root = document.getElementById('zc-app');
+	var me = null;
+	var view = ({ '#review': 'review', '#mentees': 'mentees', '#manage': 'manage', '#people': 'people', '#report': 'report', '#settings': 'settings' })[location.hash] || 'home';
+
+	function esc(s) {
+		return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+			return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+		});
+	}
+	function nl(s) { return esc(s).replace(/\n/g, '<br>'); }
+	function $(sel, el) { return (el || root).querySelector(sel); }
+	function $$(sel, el) { return [].slice.call((el || root).querySelectorAll(sel)); }
+	function store(k, v) {
+		try {
+			if (v === undefined) { return JSON.parse(localStorage.getItem('zcan_' + k) || 'null'); }
+			if (v === null) { localStorage.removeItem('zcan_' + k); } else { localStorage.setItem('zcan_' + k, JSON.stringify(v)); }
+		} catch (e) { return null; }
+	}
+
+	function api(path, opts) {
+		opts = opts || {};
+		var h = { 'X-WP-Nonce': C.nonce };
+		var body = opts.body;
+		if (body && !(body instanceof FormData)) { h['Content-Type'] = 'application/json'; body = JSON.stringify(body); }
+		return fetch(C.rest + path, { method: opts.method || (body ? 'POST' : 'GET'), headers: h, body: body, credentials: 'same-origin' })
+			.then(function (r) {
+				return r.json().catch(function () { return {}; }).then(function (j) {
+					if (!r.ok) { throw new Error(j && j.message ? j.message : 'Something went wrong. Please try again.'); }
+					return j;
+				});
+			});
+	}
+
+	var waNum = String(C.wa || '').replace(/\D/g, '');
+	function waLink(text) { return 'https://wa.me/' + waNum + '?text=' + encodeURIComponent(text || 'Hello, I need help with My Canopy.'); }
+	function personWa(phone, text) { return 'https://wa.me/' + String(phone || '').replace(/\D/g, '') + (text ? '?text=' + encodeURIComponent(text) : ''); }
+	/* Open WhatsApp after a server call without the popup blocker stopping it. */
+	function waAfter(promise) {
+		var w = null;
+		try { w = window.open('', '_blank'); } catch (e) { w = null; }
+		return promise.then(function (r) {
+			if (r && r.wa) { if (w) { w.location.href = r.wa; } else { location.href = r.wa; } } else if (w) { w.close(); }
+			return r;
+		}, function (err) { if (w) { w.close(); } throw err; });
+	}
+
+	function when(ts, long) {
+		if (!ts) { return ''; }
+		return new Date(ts * 1000).toLocaleString('en-GB', long ? { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' } : { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+	}
+	function daysAgo(ts) { return ts ? Math.floor((Date.now() / 1000 - ts) / 86400) : null; }
+	function localInput(ts) {
+		if (!ts) { return ''; }
+		var d = new Date(ts * 1000), p = function (n) { return (n < 10 ? '0' : '') + n; };
+		return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes());
+	}
+
+	function shell(inner, opts) {
+		opts = opts || {};
+		var tabs = '';
+		if (me && me.reviewer) {
+			var t = me.mentee ? [['home', 'My pathway']] : [];
+			if (me.manager) { t.push(['manage', 'Dashboard'], ['people', 'People']); }
+			t.push(['mentees', 'My mentees'], ['review', 'Review' + (me.pending ? ' <i>' + me.pending + '</i>' : '')]);
+			if (me.manager) { t.push(['report', 'Report'], ['settings', 'Settings']); }
+			tabs = '<nav class="zc-tabs' + (t.length > 3 ? ' many' : '') + '">' + t.map(function (x) { return '<button data-go="' + x[0] + '" class="' + (view === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</nav>';
+		}
+		root.innerHTML =
+			'<header class="zc-top"><a class="zc-brand" href="' + esc(C.main) + '" target="_blank" rel="noopener"><img src="' + esc(C.logo) + '" alt="Zingira Pesa"></a>' +
+			'<div class="zc-top-r">' + (me ? '<span class="zc-hi">' + esc(me.first) + '</span><button class="zc-link" id="zc-out">Log out</button>' : '<span class="zc-tag">Seedling to Canopy</span>') + '</div></header>' +
+			tabs + '<main class="zc-main' + (opts.wide ? ' wide' : '') + '">' + inner + '</main>' +
+			'<footer class="zc-foot"><a href="' + waLink() + '" target="_blank" rel="noopener" class="zc-wa"><span>Need help?</span> WhatsApp us</a><span>Zingira Pesa · Natural Capital. Real Value. Shared Prosperity.</span></footer>';
+		var out = $('#zc-out');
+		if (out) { out.onclick = function () { api('logout', { body: {} }).then(function () { location.href = location.pathname; }).catch(function () { location.reload(); }); }; }
+		$$('[data-go]').forEach(function (b) { b.onclick = function () { view = b.getAttribute('data-go'); history.replaceState(null, '', view === 'home' ? location.pathname : '#' + view); render(); }; });
+		window.scrollTo(0, 0);
+	}
+
+	function msg(el, text, ok) { if (el) { el.textContent = text || ''; el.className = 'zc-msg' + (ok ? ' ok' : ''); } }
+	function busy(btn, on, label) { if (!btn) { return; } btn.disabled = on; if (label) { btn.innerHTML = on ? '<span class="zc-spin sm"></span> ' + esc(label) : esc(label); } }
+	function toast(t) {
+		var d = document.createElement('div'); d.className = 'zc-toast'; d.textContent = t; document.body.appendChild(d);
+		setTimeout(function () { d.classList.add('in'); }, 10);
+		setTimeout(function () { d.classList.remove('in'); setTimeout(function () { d.remove(); }, 400); }, 3600);
+	}
+	function formData(f) { var d = {}; [].forEach.call(f.elements, function (x) { if (x.name && (x.type !== 'radio' || x.checked)) { d[x.name] = (x.value || '').trim(); } }); return d; }
+
+	/* ---------------- Personal welcome link ---------------- */
+
+	function welcomeLink() {
+		shell('<section class="zc-hero"><span class="zc-eyebrow">Seedling · Sapling · Canopy</span><h1>Welcome to <em>My Canopy</em></h1><p>Your personal link is ready. Press the button to open your account.</p></section>' +
+			'<div class="zc-card zc-auth"><p class="zc-msg" role="status"></p><button class="zc-btn" id="zc-go">Continue</button><p class="zc-fine">This link works once. Afterwards, log in with your WhatsApp number and the password you choose next.</p></div>');
+		var b = $('#zc-go');
+		b.onclick = function () {
+			busy(b, true, 'Opening…');
+			api('welcome', { body: { w: C.w } }).then(function () { location.replace(String(C.home).replace(/\/$/, '') + '/canopy/'); })
+				.catch(function (err) { busy(b, false, 'Continue'); msg($('.zc-msg'), err.message); b.style.display = 'none'; C.w = ''; setTimeout(function () { login(err.message); }, 2600); });
+		};
+	}
+
+	/* ---------------- Logged out ---------------- */
+
+	function login(note, tab) {
+		tab = tab || (C.code ? 'join' : 'login');
+		shell(
+			'<section class="zc-hero"><span class="zc-eyebrow">Seedling · Sapling · Canopy</span><h1>My <em>Canopy</em></h1><p>Your 90-day mentorship with Zingira Pesa: real projects in your own community, guided by a mentor.</p></section>' +
+			'<div class="zc-card zc-auth">' +
+			(tab === 'login' ?
+				'<form id="zc-login" novalidate><h2 class="zc-h2">Log in</h2><label>WhatsApp number or email<input name="id" required autocomplete="username" inputmode="tel" placeholder="+254 7…"></label>' +
+				'<label>Password<input name="password" type="password" required autocomplete="current-password"></label>' +
+				'<p class="zc-msg" role="status">' + esc(note || '') + '</p><button class="zc-btn" type="submit">Log in</button>' +
+				'<p class="zc-fine">Forgot your password or lost your link? <a href="' + waLink('Hello, please send me a new My Canopy link.') + '" target="_blank" rel="noopener">Ask for a new link on WhatsApp</a>.</p>' +
+				'<p class="zc-fine">New here? Accepted applicants receive a personal link on WhatsApp. <a href="' + esc(C.main) + '/mentorship/#apply" target="_blank" rel="noopener">Apply for the mentorship</a> · <a href="#" data-t="join">I have a group code</a></p></form>'
+				:
+				'<form id="zc-join" novalidate><h2 class="zc-h2">Join with a group code</h2><label>Group code<input name="code" required autocomplete="off" value="' + esc(C.code) + '" style="text-transform:uppercase"></label>' +
+				'<label>Your full name<input name="name" required autocomplete="name"></label>' +
+				'<label>WhatsApp number<input name="phone" type="tel" required autocomplete="tel" placeholder="+254 7…"></label>' +
+				'<label>Email <small>(optional)</small><input name="email" type="email" autocomplete="email"></label>' +
+				'<label>Choose a password<input name="password" type="password" required autocomplete="new-password" minlength="8" placeholder="At least 8 characters"></label>' +
+				'<input name="website" class="zc-hp" tabindex="-1" autocomplete="off" aria-hidden="true">' +
+				'<p class="zc-msg" role="status"></p><button class="zc-btn" type="submit">Create my account</button>' +
+				'<p class="zc-fine"><a href="#" data-t="login">Back to log in</a></p></form>') +
+			'</div>'
+		);
+		$$('[data-t]').forEach(function (b) { b.onclick = function (e) { e.preventDefault(); login('', b.getAttribute('data-t')); }; });
+		var f = $('#zc-join') || $('#zc-login');
+		f.onsubmit = function (e) {
+			e.preventDefault();
+			var d = formData(f), m = $('.zc-msg', f), b = $('button[type=submit]', f), label = b.textContent;
+			if (f.id === 'zc-join') {
+				if (!d.code || !d.name || !d.phone || !d.password) { return msg(m, 'Please fill in all the fields.'); }
+				if (d.password.length < 8) { return msg(m, 'Your password needs at least 8 characters.'); }
+			} else if (!d.id || !d.password) { return msg(m, 'Please enter your number and password.'); }
+			busy(b, true, label); msg(m, '');
+			api(f.id === 'zc-join' ? 'join' : 'login', { body: d })
+				.then(function () { location.href = location.pathname + location.hash; })
+				.catch(function (err) { busy(b, false, label); msg(m, err.message); });
+		};
+	}
+
+	/* ---------------- Choose a password ---------------- */
+
+	function setPassword() {
+		shell('<div class="zc-card zc-auth"><span class="zc-eyebrow">Step 1 of 2</span><h2 class="zc-h2">Hello, <em>' + esc(me.first) + '</em>. Choose a password</h2>' +
+			'<p class="zc-lead">Next time, log in with your WhatsApp number and this password.</p><form id="zc-pw" novalidate>' +
+			'<label>New password<input name="password" type="password" required autocomplete="new-password" minlength="8" placeholder="At least 8 characters"></label>' +
+			'<label class="zc-check"><input type="checkbox" id="zc-show"> Show password</label>' +
+			'<p class="zc-msg" role="status"></p><button class="zc-btn" type="submit">Save and continue</button></form></div>');
+		var f = $('#zc-pw');
+		$('#zc-show').onchange = function () { f.elements.password.type = this.checked ? 'text' : 'password'; };
+		f.onsubmit = function (e) {
+			e.preventDefault();
+			var p = f.elements.password.value, m = $('.zc-msg', f), b = $('button[type=submit]', f);
+			if (p.length < 8) { return msg(m, 'Your password needs at least 8 characters.'); }
+			busy(b, true, 'Saving…');
+			api('password', { body: { password: p } }).then(function (r) { if (r.nonce) { C.nonce = r.nonce; } me.needpass = false; render(); })
+				.catch(function (err) { busy(b, false, 'Save and continue'); msg(m, err.message); });
+		};
+	}
+
+	/* ---------------- Mentorship Profile (one screen) ---------------- */
+
+	function scale(name, val, opts) {
+		return '<div class="zc-scale">' + opts.map(function (o) {
+			return '<label><input type="radio" name="' + name + '" value="' + esc(o[0]) + '"' + (String(val) === String(o[0]) ? ' checked' : '') + '><span>' + esc(o[1]) + '</span></label>';
+		}).join('') + '</div>';
+	}
+	var CONF = [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5']];
+	var INCOME = [['no', 'Not yet'], ['some', 'Sometimes'], ['yes', 'Yes, regularly']];
+	var PROJECT = [['no', 'Not yet'], ['yes', 'Yes']];
+
+	function profile() {
+		var c = me.compass || {}, s = me.seed || {}, keys = Object.keys(me.areas);
+		var area = c.area || me.area || me.pref || '';
+		var place = c.place || s.place || '';
+		var first = !me.area;
+		shell('<div class="zc-card zc-compass"><span class="zc-eyebrow">' + (me.needpassDone ? 'Step 2 of 2' : 'Mentorship Profile') + '</span><h2>Your <em>Mentorship Profile</em></h2>' +
+			'<p class="zc-lead">We have filled in what you told us when you applied. Check it, change anything, and press Confirm.</p><form id="zc-cf" novalidate>' +
+			'<fieldset><legend>Practice area</legend><div class="zc-areas">' + keys.map(function (k) {
+				var a = me.areas[k];
+				return '<label class="zc-area' + (area === k ? ' on' : '') + '" style="--c:' + esc(a.color) + '"><input type="radio" name="area" value="' + k + '"' + (area === k ? ' checked' : '') + '><b>' + esc(a.name) + '</b><span>' + esc(a.intro) + '</span></label>';
+			}).join('') + '</div></fieldset>' +
+			'<label>The place where you will do your project<input name="place" value="' + esc(place) + '" placeholder="e.g. Kitengela river, Kajiado County"></label>' +
+			'<label>Skills you want to grow<textarea name="growth" rows="2" placeholder="e.g. mapping, writing proposals, talking to farmers">' + esc(c.growth) + '</textarea></label>' +
+			'<label>Help you need from us <small>(optional)</small><textarea name="help" rows="2" placeholder="e.g. use of a laptop, data bundles, an introduction to the county office">' + esc(c.help) + '</textarea></label>' +
+			(first ? '<fieldset class="zc-base"><legend>Three quick questions</legend><p class="zc-muted">We ask these again at the end to see how much the programme helped.</p>' +
+				'<p class="zc-q">How confident do you feel about working in climate and nature? <small>1 = not at all, 5 = very</small></p>' + scale('b_conf', '', CONF) +
+				'<p class="zc-q">Do you earn any income from nature or climate work?</p>' + scale('b_income', '', INCOME) +
+				'<p class="zc-q">Have you ever led a project in your community?</p>' + scale('b_project', '', PROJECT) + '</fieldset>' : '') +
+			'<input type="hidden" name="roots" value="' + esc(c.roots || s.roots || '') + '"><input type="hidden" name="light" value="' + esc(c.light || s.light || '') + '">' +
+			'<p class="zc-msg" role="status"></p><div class="zc-row">' + (first ? '<span></span>' : '<button type="button" class="zc-btn ghost" id="zc-cancel">Cancel</button>') + '<button class="zc-btn" type="submit">' + (first ? 'Confirm and start' : 'Save') + '</button></div></form></div>');
+		var f = $('#zc-cf');
+		$$('.zc-area input', f).forEach(function (r) { r.onchange = function () { $$('.zc-area', f).forEach(function (x) { x.classList.toggle('on', $('input', x).checked); }); }; });
+		var cancel = $('#zc-cancel'); if (cancel) { cancel.onclick = function () { editProfile = false; render(); }; }
+		f.onsubmit = function (e) {
+			e.preventDefault();
+			var d = formData(f), m = $('.zc-msg', f), b = $('button[type=submit]', f), label = b.textContent;
+			if (!d.area) { return msg(m, 'Choose your practice area.'); }
+			if (!d.place) { return msg(m, 'Name the place where you will do your project.'); }
+			if (first && (!d.b_conf || !d.b_income || !d.b_project)) { return msg(m, 'Please answer the three quick questions.'); }
+			busy(b, true, label);
+			api('compass', { body: d }).then(function (r) { me = r; editProfile = false; render(); if (first) { toast('Profile confirmed. Your mentor has been told.'); } })
+				.catch(function (err) { busy(b, false, label); msg(m, err.message); });
+		};
+	}
+	var editProfile = false;
+
+	/* ---------------- Mentee home ---------------- */
+
+	function stepState(i) {
+		var st = me.status[i];
+		if (st === 'approved') { return 'done'; }
+		if (i === 1 || me.status[i - 1] === 'approved') { return st === 'submitted' ? 'wait' : (st === 'changes' ? 'fix' : 'open'); }
+		return 'locked';
+	}
+
+	function mentorCard() {
+		var m = me.mentor, s = me.session || {};
+		if (!m) { return ''; }
+		var future = s.ts && s.ts > Date.now() / 1000 - 3600;
+		return '<section class="zc-card zc-mentor"><div class="zc-mrow"><div class="zc-av">' + esc(m.first.charAt(0)) + '</div><div><small>Your mentor</small><b>' + esc(m.name) + '</b></div>' +
+			((m.phone || waNum) ? '<a class="zc-btn sm wa" href="' + personWa(m.phone || waNum, 'Hello ' + m.first + ', ') + '" target="_blank" rel="noopener">WhatsApp</a>' : '') + '</div>' +
+			'<div class="zc-sess">' + (future ? '<small>Next session</small><b>' + esc(when(s.ts, true)) + '</b><span class="zc-muted">Your local time · 30 minutes</span>' + (s.meet ? '<a class="zc-btn sm" href="' + esc(s.meet) + '" target="_blank" rel="noopener">Join the call</a>' : '') :
+				'<small>Next session</small><span class="zc-muted">Your mentor will set the date and time here, and send it to you on WhatsApp.</span>') + '</div></section>';
+	}
+
+	function home() {
+		var a = me.areas[me.area], stages = me.stages;
+		var states = [1, 2, 3].map(stepState);
+		var current = states.indexOf('open') + 1 || states.indexOf('fix') + 1 || states.indexOf('wait') + 1 || 0;
+		var done = states.filter(function (s) { return s === 'done'; }).length;
+		var dayN = me.joined ? Math.max(1, Math.min(90, Math.floor((Date.now() / 1000 - me.joined) / 86400) + 1)) : 1;
+		var head =
+			'<section class="zc-head" style="--c:' + esc(a.color) + '"><span class="zc-eyebrow">' + esc(me.cohort ? me.cohort.name : 'Seedling to Canopy') + '</span>' +
+			'<h1>Hello, <em>' + esc(me.first) + '</em></h1><p>' + esc(a.name) + (me.compass && me.compass.place ? ' · ' + esc(me.compass.place) : '') + ' · <button class="zc-link light" id="zc-edit">Edit profile</button></p>' +
+			'<div class="zc-track">' + [1, 2, 3].map(function (i) {
+				return '<div class="zc-tk ' + states[i - 1] + '"><i>' + (states[i - 1] === 'done' ? '✓' : i) + '</i><b>' + esc(stages[i].name) + '</b><small>' + esc(stages[i].when) + '</small></div>';
+			}).join('') + '</div><div class="zc-meter"><span style="width:' + Math.round(done / 3 * 100) + '%"></span></div><p class="zc-day">' + (me.cert ? 'Programme complete' : 'Day ' + dayN + ' of 90') + ' · ' + done + ' of 3 steps approved</p></section>';
+
+		var cert = '';
+		if (me.cert) {
+			cert = '<section class="zc-card zc-cert"><span class="zc-eyebrow">Canopy reached</span><h2>Congratulations, <em>' + esc(me.first) + '</em>!</h2><p>You have completed Seedling to Canopy. Your certificate is ready to download and share.</p><a class="zc-btn" href="' + esc(me.cert) + '" target="_blank" rel="noopener">Open my certificate</a></section>';
+			if (!me.exitDone) {
+				cert += '<section class="zc-card"><h3>Before you go: three quick questions</h3><p class="zc-muted">The same questions as at the start, so we can see what changed.</p><form id="zc-exit" novalidate>' +
+					'<p class="zc-q">How confident do you feel now about working in climate and nature? <small>1 = not at all, 5 = very</small></p>' + scale('conf', '', CONF) +
+					'<p class="zc-q">Do you now earn any income from nature or climate work?</p>' + scale('income', '', INCOME) +
+					'<p class="zc-q">Have you now led a project in your community?</p>' + scale('project', '', PROJECT) +
+					'<label>What will you do next?<textarea name="next" rows="2"></textarea></label><p class="zc-msg" role="status"></p><button class="zc-btn" type="submit">Send</button></form></section>';
+			}
+		}
+
+		var cards = [1, 2, 3].map(function (i) {
+			var s = a.steps[i], st = states[i - 1], w = me.work[i];
+			var badge = { done: 'Approved', wait: 'With your mentor', fix: 'Changes requested', open: 'Your task now', locked: 'Opens later' }[st];
+			var inner = '<div class="zc-step-h"><span class="zc-stage">' + esc(stages[i].name) + ' · ' + esc(stages[i].when) + '</span><span class="zc-badge ' + st + '">' + badge + '</span></div><h3>' + esc(s.title) + '</h3>';
+			if (st === 'locked') { return '<article class="zc-card zc-step locked">' + inner + '<p class="zc-muted">Opens when your mentor approves the step before.</p></article>'; }
+			inner += '<p>' + esc(s.brief) + '</p><div class="zc-deliver"><small>What to hand in</small>' + esc(s.deliver) + '</div>';
+			if (w && w.feedback) { inner += '<div class="zc-fb ' + (w.status === 'approved' ? 'ok' : '') + '"><small>Mentor feedback</small>' + nl(w.feedback) + '</div>'; }
+			if (st === 'wait') { inner += '<p class="zc-muted">Sent. Your mentor will review it, usually within 3 days, and you will see their feedback here.</p>'; }
+			if (w && (st === 'done' || st === 'wait')) { inner += sentBlock(w); }
+			if (st === 'open' || st === 'fix') { inner += workForm(i, w); }
+			return '<article class="zc-card zc-step ' + st + (i === current ? ' now' : '') + '" id="step' + i + '">' + inner + '</article>';
+		}).join('');
+
+		shell(head + (me.cert ? cert : mentorCard()) + (me.cert ? '' : cert) + cards +
+			'<section class="zc-card zc-tips"><h3>Your rhythm</h3><ul><li>About <b>3 hours a week</b> on your assignment.</li><li>A <b>WhatsApp update</b> to your mentor every two weeks.</li><li>One <b>30-minute call</b> a month.</li></ul></section>' +
+			'<section class="zc-card zc-tips zc-safe"><h3>Stay safe in the field</h3><ul><li>Visit places in <b>daylight</b>, and go with a friend or family member if you can.</li><li>Ask <b>permission</b> before going onto private or community land.</li><li>Ask before you <b>photograph people</b>, and never share photos of children.</li><li>Keep away from wild animals, fast water and steep ground. <b>No task is worth getting hurt.</b></li></ul></section>');
+		$('#zc-edit').onclick = function () { editProfile = true; render(); };
+		$$('.zc-wf').forEach(bindWork);
+		var ex = $('#zc-exit');
+		if (ex) {
+			ex.onsubmit = function (e) {
+				e.preventDefault();
+				var d = formData(ex), m = $('.zc-msg', ex), b = $('button[type=submit]', ex);
+				if (!d.conf || !d.income || !d.project) { return msg(m, 'Please answer the three questions.'); }
+				busy(b, true, 'Sending…');
+				api('exit', { body: d }).then(function (r) { me = r; render(); toast('Thank you!'); }).catch(function (err) { busy(b, false, 'Send'); msg(m, err.message); });
+			};
+		}
+		if (current && location.hash !== '#top') { var el = $('#step' + current); if (el && done > 0) { setTimeout(function () { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60); } }
+	}
+
+	function sentBlock(w) {
+		return '<details class="zc-sent"><summary>What you sent</summary>' + (w.text ? '<p>' + nl(w.text) + '</p>' : '') +
+			(w.link ? '<p><a href="' + esc(w.link) + '" target="_blank" rel="noopener">' + esc(w.link) + '</a></p>' : '') +
+			(w.photos.length ? '<div class="zc-ph">' + w.photos.map(function (p) { return '<a href="' + esc(p) + '" target="_blank" rel="noopener"><img src="' + esc(p) + '" alt="" loading="lazy"></a>'; }).join('') + '</div>' : '') + '</details>';
+	}
+
+	function workForm(i, w) {
+		var d = store('draft' + i) || {};
+		var text = d.text != null ? d.text : (w ? w.text : ''), link = d.link != null ? d.link : (w ? w.link : '');
+		return '<form class="zc-wf" data-step="' + i + '" novalidate>' +
+			'<label>Tell us what you did and found<textarea name="text" rows="6" placeholder="Write it in your own words. Short is fine.">' + esc(text) + '</textarea></label>' +
+			'<label>Link <small>(optional: Google Drive, a video, a map)</small><input name="link" type="url" inputmode="url" value="' + esc(link) + '" placeholder="https://"></label>' +
+			'<label class="zc-file"><input type="file" name="photos" accept="image/\x2a" multiple><span>📷 Add photos</span><small>Up to 6 at a time</small></label><div class="zc-prev"></div>' +
+			(w && w.photos.length ? '<p class="zc-muted">' + w.photos.length + ' photo' + (w.photos.length === 1 ? '' : 's') + ' already sent.</p>' : '') +
+			'<p class="zc-saved zc-muted"></p><p class="zc-msg" role="status"></p><button class="zc-btn" type="submit">' + (w ? 'Send again to my mentor' : 'Send to my mentor') + '</button></form>';
+	}
+
+	/* Shrink photos on the phone so they upload on slow data. */
+	function shrink(file) {
+		return new Promise(function (resolve) {
+			if (!/^image\/(jpeg|png|webp)$/.test(file.type) || !window.URL || !document.createElement('canvas').toBlob) { return resolve(file); }
+			var img = new Image(), url = URL.createObjectURL(file);
+			img.onload = function () {
+				var max = 1600, s = Math.min(1, max / Math.max(img.width, img.height));
+				if (s === 1 && file.size < 900000) { URL.revokeObjectURL(url); return resolve(file); }
+				var cv = document.createElement('canvas'); cv.width = Math.round(img.width * s); cv.height = Math.round(img.height * s);
+				cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+				cv.toBlob(function (b) { URL.revokeObjectURL(url); resolve(b && b.size < file.size ? new File([b], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : file); }, 'image/jpeg', 0.75);
+			};
+			img.onerror = function () { URL.revokeObjectURL(url); resolve(file); };
+			img.src = url;
+		});
+	}
+
+	function bindWork(f) {
+		var input = $('input[type=file]', f), prev = $('.zc-prev', f), step = f.getAttribute('data-step'), saved = $('.zc-saved', f), t;
+		function keep() {
+			clearTimeout(t);
+			t = setTimeout(function () { store('draft' + step, { text: f.elements.text.value, link: f.elements.link.value }); if (saved) { saved.textContent = 'Draft saved on this phone.'; } }, 500);
+		}
+		f.elements.text.oninput = keep; f.elements.link.oninput = keep;
+		input.onchange = function () {
+			prev.innerHTML = '';
+			if (input.files.length > 6) { msg($('.zc-msg', f), 'Only the first 6 photos will be sent. Send more afterwards.'); }
+			[].slice.call(input.files, 0, 6).forEach(function (file) {
+				var img = document.createElement('img'); img.alt = ''; img.src = URL.createObjectURL(file); prev.appendChild(img);
+			});
+		};
+		f.onsubmit = function (e) {
+			e.preventDefault();
+			var m = $('.zc-msg', f), b = $('button[type=submit]', f), label = b.textContent;
+			var text = f.elements.text.value.trim(), link = f.elements.link.value.trim();
+			if (text.length < 20 && !link && !input.files.length) { return msg(m, 'Add a few lines about your work, a link or some photos.'); }
+			if (link && !/^https?:\/\//i.test(link)) { link = 'https://' + link; }
+			busy(b, true, 'Preparing…'); msg(m, '');
+			Promise.all([].slice.call(input.files, 0, 6).map(shrink)).then(function (files) {
+				var fd = new FormData();
+				fd.append('step', step); fd.append('text', text); fd.append('link', link);
+				files.forEach(function (file) { fd.append('photos[]', file, file.name); });
+				busy(b, true, 'Sending…');
+				return api('work', { body: fd });
+			}).then(function (r) { store('draft' + step, null); me = r; render(); toast('Sent! Your mentor has been told.'); })
+				.catch(function (err) { busy(b, false, label); msg(m, err.message + ' Your text is saved on this phone.'); });
+		};
+	}
+
+	/* ---------------- Mentor: my mentees ---------------- */
+
+	var GUIDE = [
+		'Set the first 30-minute session within a week of a mentee joining.',
+		'Review work within 3 days: say what went well and one thing to improve.',
+		'Check in on WhatsApp every two weeks, even if it is just a quick hello.',
+		'For mentees under 18, keep the guardian informed and never meet alone.',
+		'Raise any safety or welfare concern with the lead mentor straight away.'
+	];
+
+	function stepDots(st) {
+		return '<span class="zc-dots3">' + [1, 2, 3].map(function (i) { var s = st[i] || ''; return '<i class="' + s + '" title="' + esc(me.stages[i].name + ': ' + (s || 'not started')) + '">' + (s === 'approved' ? '✓' : i) + '</i>'; }).join('') + '</span>';
+	}
+
+	function mentees() {
+		shell('<section class="zc-head plain"><span class="zc-eyebrow">Mentor</span><h1>My <em>mentees</em></h1><p>Set sessions, keep in touch and review work.</p>' + (me.manager ? '<p class="zc-fine" style="text-align:left"><a href="#manage" data-go="manage">Open the programme dashboard</a></p>' : '') + '</section><div id="zc-ml"><div class="zc-boot"><span class="zc-spin"></span></div></div>', { wide: true });
+		api('mentees').then(function (list) {
+			var now = Date.now() / 1000, todo = [];
+			if (me.pending) { todo.push('<a href="#review" data-jump="review"><b>' + me.pending + '</b> piece' + (me.pending === 1 ? '' : 's') + ' of work waiting for your review</a>'); }
+			list.forEach(function (c) {
+				if (c.cert) { return; }
+				if (!c.active) { todo.push('<a href="#mm' + c.id + '"><b>' + esc(c.name) + '</b> has not opened their welcome link yet</a>'); } else if (c.profile && (!c.session || c.session < now - 3600)) { todo.push('<a href="#mm' + c.id + '">Set the next session for <b>' + esc(c.name) + '</b></a>'); }
+				if (c.active && c.last && daysAgo(c.last) > 14) { todo.push('<a href="#mm' + c.id + '"><b>' + esc(c.name) + '</b> has been quiet for ' + daysAgo(c.last) + ' days</a>'); }
+			});
+			var html = '<section class="zc-card zc-todo' + (todo.length ? '' : ' ok') + '"><h3>' + (todo.length ? 'Needs your action' : 'All clear') + '</h3>' + (todo.length ? '<ul>' + todo.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>' : '<p class="zc-muted">Nothing needs your attention right now.</p>') + '</section>';
+			html += list.length ? list.map(menteeCard).join('') : '<div class="zc-card zc-empty"><h3>No mentees yet</h3><p>When a mentee is assigned to you, they appear here and you get an email.</p></div>';
+			html += '<section class="zc-card zc-tips"><h3>Mentor guide</h3><ol>' + GUIDE.map(function (g) { return '<li>' + esc(g) + '</li>'; }).join('') + '</ol></section>';
+			html += '<section class="zc-card"><h3>My availability</h3><form id="zc-ms" novalidate><div class="zc-r2"><label>Mentees I can take<input name="capacity" type="number" min="0" max="20" value="' + esc(me.capacity || 0) + '"></label>' +
+				'<label>My usual Google Meet link<input name="meet" type="url" value="' + esc(me.meet || '') + '" placeholder="https://meet.google.com/…"></label></div>' +
+				'<label class="zc-check"><input type="checkbox" name="paused"' + (me.paused ? ' checked' : '') + '> Pause new mentees for now</label><p class="zc-msg" role="status"></p><button class="zc-btn ghost" type="submit">Save</button></form></section>';
+			$('#zc-ml').innerHTML = html;
+			$$('[data-jump]').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); view = 'review'; history.replaceState(null, '', '#review'); render(); }; });
+			$$('.zc-mm').forEach(bindMentee);
+			var ms = $('#zc-ms');
+			ms.onsubmit = function (e) {
+				e.preventDefault();
+				var b = $('button', ms);
+				busy(b, true, 'Saving…');
+				api('mentor', { body: { capacity: ms.elements.capacity.value, meet: ms.elements.meet.value.trim(), paused: ms.elements.paused.checked ? 1 : 0 } })
+					.then(function (r) { me = r; busy(b, false, 'Save'); msg($('.zc-msg', ms), 'Saved.', true); })
+					.catch(function (err) { busy(b, false, 'Save'); msg($('.zc-msg', ms), err.message); });
+			};
+		}).catch(function (err) { $('#zc-ml').innerHTML = '<div class="zc-card"><p class="zc-msg">' + esc(err.message) + '</p></div>'; });
+	}
+
+	function menteeCard(c) {
+		var d = daysAgo(c.last), future = c.session && c.session > Date.now() / 1000 - 3600;
+		return '<article class="zc-card zc-mm" id="mm' + c.id + '" data-id="' + c.id + '"><div class="zc-mrow"><div class="zc-av">' + esc(c.first.charAt(0)) + '</div><div><b>' + esc(c.name) + '</b>' + (c.minor ? ' <span class="zc-badge fix">Under 18</span>' : '') +
+			'<small>' + esc(c.areaName ? c.areaName.replace(/&amp;/g, '&') : 'Profile not confirmed yet') + (c.place ? ' · ' + esc(c.place) : '') + '</small></div>' +
+			'<a class="zc-btn sm wa" href="' + personWa(c.phone) + '" target="_blank" rel="noopener">WhatsApp</a></div>' +
+			'<div class="zc-mmeta">' + stepDots(c.steps) + '<span class="zc-muted">' + (c.cert ? 'Certificate issued' : (!c.active ? 'Welcome link not opened' : (d === null ? '' : 'Active ' + (d === 0 ? 'today' : d + ' day' + (d === 1 ? '' : 's') + ' ago')))) + '</span></div>' +
+			(c.growth || c.help ? '<details class="zc-sent"><summary>Their profile</summary>' + (c.growth ? '<p><b>Wants to grow:</b> ' + nl(c.growth) + '</p>' : '') + (c.help ? '<p><b>Help needed:</b> ' + nl(c.help) + '</p>' : '') + '</details>' : '') +
+			'<div class="zc-sessf"><small>' + (future ? 'Next session: <b>' + esc(when(c.session, true)) + '</b>' : 'No session set') + '</small><div class="zc-r2"><label>Date and time <small>(your time)</small><input type="datetime-local" name="ts" value="' + esc(future ? localInput(c.session) : '') + '"></label>' +
+			'<label>Meet link<input type="url" name="meet" value="' + esc(c.meet || me.meet || '') + '" placeholder="https://meet.google.com/…"></label></div>' +
+			'<p class="zc-msg" role="status"></p><div class="zc-row"><button class="zc-btn ghost sm" data-a="resend">' + (c.active ? 'New login link' : 'Resend welcome link') + '</button>' +
+			(d !== null && d > 14 && !c.cert ? '<button class="zc-btn ghost sm" data-a="nudge">Nudge</button>' : '') +
+			'<button class="zc-btn sm" data-a="session">Save session &amp; tell mentee</button></div></div></article>';
+	}
+
+	function bindMentee(card) {
+		var id = card.getAttribute('data-id'), m = $('.zc-msg', card);
+		$$('[data-a]', card).forEach(function (b) {
+			b.onclick = function () {
+				var a = b.getAttribute('data-a'), label = b.textContent, p;
+				if (a === 'nudge') {
+					var first = $('b', card).textContent.split(' ')[0];
+					window.open(personWa(card.querySelector('.wa').href.replace(/\D/g, '').slice(0, 15), 'Hello ' + first + ', I hope you are well. How is your Seedling to Canopy assignment going? Let me know if anything is holding you up.\n\nMy Canopy: ' + location.origin + location.pathname), '_blank');
+					return;
+				}
+				if (a === 'session') {
+					var v = $('[name=ts]', card).value;
+					if (!v) { return msg(m, 'Choose the date and time.'); }
+					p = api('session', { body: { uid: id, ts: Math.round(new Date(v).getTime() / 1000), meet: $('[name=meet]', card).value.trim() } });
+				} else {
+					p = api('resend', { body: { uid: id } });
+				}
+				busy(b, true, label); msg(m, '');
+				waAfter(p).then(function () { busy(b, false, label); msg(m, a === 'session' ? 'Saved and emailed. WhatsApp has opened: press send.' : 'New link ready. WhatsApp has opened: press send.', true); })
+					.catch(function (err) { busy(b, false, label); msg(m, err.message); });
+			};
+		});
+	}
+
+	/* ---------------- Mentor: review ---------------- */
+
+	var showAll = false;
+	function review() {
+		shell('<section class="zc-head plain"><span class="zc-eyebrow">Mentor</span><h1>Work to <em>review</em></h1><p>Approve each step, or ask for changes with clear, kind feedback.</p>' +
+			'<div class="zc-seg sm"><button data-s="0" class="' + (!showAll ? 'on' : '') + '">Waiting</button><button data-s="1" class="' + (showAll ? 'on' : '') + '">All recent</button></div></section><div id="zc-rl"><div class="zc-boot"><span class="zc-spin"></span></div></div>', { wide: true });
+		$$('[data-s]').forEach(function (b) { b.onclick = function () { showAll = b.getAttribute('data-s') === '1'; review(); }; });
+		api('review' + (showAll ? '?show=all' : '')).then(function (list) {
+			var el = $('#zc-rl');
+			if (!list.length) { el.innerHTML = '<div class="zc-card zc-empty"><h3>All caught up</h3><p>No work is waiting for review.</p></div>'; return; }
+			el.innerHTML = list.map(function (w) {
+				var a = me.areas[w.area] || { name: '', color: '#2E9A4D', steps: {} }, s = (a.steps || {})[w.step] || {};
+				return '<article class="zc-card zc-rv" style="--c:' + esc(a.color) + '" data-id="' + w.id + '"><div class="zc-step-h"><span class="zc-stage">' + esc(a.name) + ' · ' + esc(me.stages[w.step] ? me.stages[w.step].name : '') + '</span><span class="zc-badge ' + ({ approved: 'done', changes: 'fix', submitted: 'wait' }[w.status] || '') + '">' + esc({ approved: 'Approved', changes: 'Changes requested', submitted: 'Waiting' }[w.status] || w.status) + '</span></div>' +
+					'<h3>' + esc(w.mentee) + '</h3><p class="zc-muted">' + esc(w.cohort) + ' · <a href="' + personWa(w.phone) + '" target="_blank" rel="noopener">WhatsApp</a> · sent ' + new Date(w.date * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + '</p>' +
+					'<div class="zc-deliver"><small>Task: ' + esc(s.title || '') + '</small>' + esc(s.deliver || '') + '</div>' +
+					(w.text ? '<p>' + nl(w.text) + '</p>' : '') + (w.link ? '<p><a href="' + esc(w.link) + '" target="_blank" rel="noopener">' + esc(w.link) + '</a></p>' : '') +
+					(w.photos.length ? '<div class="zc-ph">' + w.photos.map(function (p) { return '<a href="' + esc(p) + '" target="_blank" rel="noopener"><img src="' + esc(p) + '" alt="" loading="lazy"></a>'; }).join('') + '</div>' : '') +
+					'<label>Feedback<textarea rows="3" class="zc-fbt" placeholder="What went well, and one thing to improve">' + esc(w.feedback) + '</textarea></label><p class="zc-msg" role="status"></p>' +
+					'<div class="zc-row"><button class="zc-btn ghost" data-r="changes">Ask for changes</button><button class="zc-btn" data-r="approved">Approve</button></div></article>';
+			}).join('');
+			$$('.zc-rv').forEach(function (card) {
+				$$('[data-r]', card).forEach(function (b) {
+					b.onclick = function () {
+						var m = $('.zc-msg', card), label = b.textContent, fb = $('.zc-fbt', card).value.trim();
+						if (b.getAttribute('data-r') === 'changes' && fb.length < 5) { return msg(m, 'Tell the mentee what to change.'); }
+						busy(b, true, label);
+						api('review/' + card.getAttribute('data-id'), { body: { status: b.getAttribute('data-r'), feedback: fb } })
+							.then(function (w) {
+								me.pending = Math.max(0, (me.pending || 0) - 1);
+								card.classList.add('reviewed'); busy(b, false, label);
+								msg(m, (w.status === 'approved' ? 'Approved. The next step is now open for them.' : 'Sent back with your feedback.') + ' They have been emailed.', true);
+								if (w.wa) { var a = document.createElement('a'); a.href = w.wa; a.target = '_blank'; a.rel = 'noopener'; a.className = 'zc-btn sm wa'; a.textContent = 'Tell them on WhatsApp'; m.after(a); }
+							})
+							.catch(function (err) { busy(b, false, label); msg(m, err.message); });
+					};
+				});
+			});
+		}).catch(function (err) { $('#zc-rl').innerHTML = '<div class="zc-card"><p class="zc-msg">' + esc(err.message) + '</p></div>'; });
+	}
+
+	/* ---------------- Programme manager ---------------- */
+
+	var appShow = 'new', peopleShow = 'mentees', jumpTo = '', seq = 0;
+	function go(v, anchor) { view = v; jumpTo = anchor || ''; history.replaceState(null, '', '#' + v); render(); }
+	function loading(id) { return '<div id="' + id + '"><div class="zc-boot"><span class="zc-spin"></span></div></div>'; }
+	function failed(id, err) { var el = $('#' + id); if (el) { el.innerHTML = '<div class="zc-card"><p class="zc-msg">' + esc(err.message) + '</p></div>'; } }
+	function head(eyebrow, title, sub, extra) { return '<section class="zc-head plain"><span class="zc-eyebrow">' + eyebrow + '</span><h1>' + title + '</h1>' + (sub ? '<p>' + sub + '</p>' : '') + (extra || '') + '</section>'; }
+	function jump() {
+		if (!jumpTo) { return; }
+		var el = document.getElementById(jumpTo); jumpTo = '';
+		if (el) { setTimeout(function () { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); el.classList.add('zc-hl'); }, 80); }
+	}
+	function shortDate(ts) { return ts ? new Date(ts * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : ''; }
+
+	/* Run a management action from a button inside a card. */
+	function act(b, data, opts) {
+		opts = opts || {};
+		var card = b.closest('[data-card]'), m = card ? $('.zc-msg', card) : null, label = b.textContent;
+		if (opts.confirm && !window.confirm(opts.confirm)) { return; }
+		busy(b, true, label); msg(m, '');
+		var p = api('manage', { body: data });
+		(opts.wa ? waAfter(p) : p).then(function (r) {
+			busy(b, false, label);
+			msg(m, r.message || 'Done.', true);
+			if (r.wa) { var a = document.createElement('a'); a.href = r.wa; a.target = '_blank'; a.rel = 'noopener'; a.className = 'zc-fine'; a.textContent = 'Open WhatsApp again'; if (m) { m.appendChild(document.createTextNode(' ')); m.appendChild(a); } }
+			if (r.reload) { setTimeout(function () { jumpTo = card ? card.id : ''; render(); toast(r.message || 'Done.'); }, r.wa ? 1800 : 300); }
+		}).catch(function (err) { busy(b, false, label); msg(m, err.message); });
+	}
+	function vals(card) {
+		var d = {};
+		$$('[data-f]', card).forEach(function (x) {
+			var k = x.getAttribute('data-f');
+			d[k] = x.type === 'checkbox' ? (x.checked ? 1 : '') : (x.type === 'datetime-local' ? (x.value ? Math.round(new Date(x.value).getTime() / 1000) : 0) : x.value.trim());
+		});
+		return d;
+	}
+	function bindActs(scope) {
+		$$('[data-op]', scope).forEach(function (b) {
+			b.onclick = function (e) {
+				e.preventDefault();
+				var card = b.closest('[data-card]'), d = vals(card);
+				d.op = b.getAttribute('data-op'); d.id = b.getAttribute('data-id') || card.getAttribute('data-id') || '';
+				act(b, d, { wa: b.hasAttribute('data-wa'), confirm: b.getAttribute('data-confirm') });
+			};
+		});
+		$$('[data-gate]', scope).forEach(function (c) { c.onchange = function () { var a = $('[data-op=accept]', c.closest('[data-card]')); if (a) { a.disabled = !c.checked; } }; });
+	}
+	function mentorSelect(M, selected, attrs) {
+		return '<select data-f="mentor"' + (attrs || '') + '>' + M.mentors.map(function (x) {
+			var full = !x.lead && (x.paused || (x.cap && x.load >= x.cap));
+			return '<option value="' + x.id + '"' + (x.id === selected ? ' selected' : '') + (full && x.id !== selected ? ' disabled' : '') + '>' + esc(x.name) + ' (' + x.load + (x.cap && !x.lead ? '/' + x.cap : '') + (x.paused ? ', paused' : '') + ')</option>';
+		}).join('') + '</select>';
+	}
+	function leadId(M) { var l = M.mentors.filter(function (x) { return x.lead; })[0]; return l ? l.id : 0; }
+
+	function manage() {
+		shell(head('Programme', 'Seedling to <em>Canopy</em>', 'Applications, mentees and mentors in one place.') + loading('zc-mg'), { wide: true });
+		var my = ++seq;
+		api('manage').then(function (M) {
+			if (my !== seq) { return; }
+			var newApps = M.apps.filter(function (a) { return a.status === 'new' && !a.dup; });
+			var certs = M.mentees.filter(function (c) { return c.cert; }).length;
+			var html = '<div class="zc-stats">' + [[newApps.length, 'New applications', 'manage', 'apps'], [M.mentees.length, 'Mentees', 'people', ''], [M.mentors.length, 'Mentors', 'people', 'mentors'], [certs, 'Certificates', 'report', '']].map(function (s) {
+				return '<button class="zc-stat" data-to="' + s[2] + '" data-anchor="' + s[3] + '"><b>' + s[0] + '</b>' + s[1] + '</button>';
+			}).join('') + '</div>';
+			html += '<section class="zc-card zc-todo' + (M.todo.length ? '' : ' ok') + '"><h3>' + (M.todo.length ? 'Needs action' : 'All clear') + '</h3>' + (M.todo.length ? '<ul>' + M.todo.map(function (t) {
+				var to = /^#app-/.test(t.a) ? ['manage', 'app' + t.a.slice(5)] : (/^#m-/.test(t.a) ? ['people', 'pm' + t.a.slice(3)] : ['review', '']);
+				return '<li><a href="#" data-to="' + to[0] + '" data-anchor="' + to[1] + '">' + esc(t.t) + '</a></li>';
+			}).join('') + '</ul>' : '<p class="zc-muted">Nothing needs your attention right now.</p>') + '</section>';
+			var rows = M.apps.filter(function (a) { return appShow === 'all' || (a.status === 'new' && !a.dup); });
+			html += '<h2 class="zc-h2" id="apps">Applications</h2><div class="zc-seg sm"><button data-show="new" class="' + (appShow === 'new' ? 'on' : '') + '">New (' + newApps.length + ')</button><button data-show="all" class="' + (appShow === 'all' ? 'on' : '') + '">All (' + M.apps.length + ')</button></div>';
+			html += rows.length ? rows.map(function (a) { return appCard(M, a); }).join('') : '<div class="zc-card zc-empty"><h3>' + (appShow === 'new' ? 'No new applications' : 'No applications yet') + '</h3><p>New applications from the website appear here, and you get an email.</p></div>';
+			$('#zc-mg').innerHTML = html;
+			$$('[data-show]').forEach(function (b) { b.onclick = function () { appShow = b.getAttribute('data-show'); manage(); }; });
+			$$('[data-to]').forEach(function (b) { b.onclick = function (e) { e.preventDefault(); var v = b.getAttribute('data-to'), an = b.getAttribute('data-anchor'); if (v === 'manage' && an && an !== 'apps') { appShow = 'all'; } if (an === 'mentors') { peopleShow = 'mentors'; } else if (v === 'people') { peopleShow = 'mentees'; } if (v === 'manage') { jumpTo = an; manage(); } else { go(v, an); } }; });
+			bindActs($('#zc-mg'));
+			jump();
+		}).catch(function (err) { failed('zc-mg', err); });
+	}
+
+	function appCard(M, a) {
+		var f = a.f || {}, done = a.status !== 'new' || a.dup, act2 = '';
+		if (a.status === 'accepted') {
+			act2 = '<span class="zc-badge done">Accepted</span>';
+		} else if (a.status === 'notnow') {
+			act2 = '<span class="zc-badge">Not now</span><button class="zc-btn ghost sm" data-op="reopen">Undo</button>';
+		} else if (a.dup) {
+			act2 = '<span class="zc-muted">Same number as a newer application.</span><button class="zc-btn ghost sm" data-op="notnow_quiet">Archive</button>';
+		} else {
+			act2 = (a.type === 'mentee' ? '<label class="zc-full">Mentor' + mentorSelect(M, leadId(M)) + '</label>' : '') +
+				(a.minor ? '<label class="zc-check zc-full"><input type="checkbox" data-f="consent" data-gate="1"> Guardian consent confirmed' + (a.guardian ? ' (' + esc(a.guardian) + ')' : '') + '</label>' : '') +
+				'<button class="zc-btn ghost sm" data-op="notnow" data-wa>Not now</button><button class="zc-btn sm" data-op="accept" data-wa' + (a.minor ? ' disabled' : '') + '>Accept &amp; send</button>';
+		}
+		return '<article class="zc-card zc-app' + (done ? ' dim' : '') + '" id="app' + a.id + '" data-card data-id="' + a.id + '">' +
+			'<div class="zc-pills"><span class="zc-badge ' + (a.type === 'mentor' ? 'wait' : 'done') + '">' + (a.type === 'mentor' ? 'Mentor' : 'Mentee') + '</span>' + (a.minor ? '<span class="zc-badge fix">Under 18</span>' : '') + (a.dup ? '<span class="zc-badge">Duplicate</span>' : '') + '<span class="zc-muted">' + esc(shortDate(a.date)) + '</span></div>' +
+			'<h3>' + esc(a.name) + '</h3><p class="zc-muted">' + esc(a.place) + (a.phone ? (a.place ? ' · ' : '') + '<a href="' + personWa(a.phone) + '" target="_blank" rel="noopener">+' + esc(a.phone) + '</a>' : '') + '</p>' +
+			(a.area || a.bg ? '<p>' + (a.area ? '<b>' + esc(a.area) + '</b>' : '') + (a.bg ? (a.area ? '<br>' : '') + '<span class="zc-muted">' + esc(a.bg) + '</span>' : '') + '</p>' : '') +
+			'<details class="zc-sent"><summary>All answers</summary><dl class="zc-dl">' + Object.keys(f).map(function (k) { return '<dt>' + esc(k) + '</dt><dd>' + nl(f[k]) + '</dd>'; }).join('') + '</dl></details>' +
+			'<p class="zc-msg" role="status"></p><div class="zc-row zc-acts">' + act2 + '</div></article>';
+	}
+
+	function people() {
+		shell(head('Programme', 'Mentees and <em>mentors</em>', 'Assign mentors, set sessions and manage access.', '<div class="zc-seg sm"><button data-ps="mentees" class="' + (peopleShow === 'mentees' ? 'on' : '') + '">Mentees</button><button data-ps="mentors" class="' + (peopleShow === 'mentors' ? 'on' : '') + '">Mentors</button></div>') + loading('zc-pp'), { wide: true });
+		$$('[data-ps]').forEach(function (b) { b.onclick = function () { peopleShow = b.getAttribute('data-ps'); people(); }; });
+		var my = ++seq;
+		api('manage').then(function (M) {
+			if (my !== seq) { return; }
+			var html = '';
+			if (peopleShow === 'mentees') {
+				html = M.mentees.length ? M.mentees.map(function (c) { return pmCard(M, c); }).join('') + '<p class="zc-fine">Session times are in your own time zone; mentees see them in theirs.</p>' : '<div class="zc-card zc-empty"><h3>No mentees yet</h3><p>Accept an application on the Dashboard to add one.</p></div>';
+			} else {
+				html = '<div id="mentors"></div>' + M.mentors.map(prCard).join('') +
+					'<section class="zc-card" data-card id="addmgr"><h3>Add a programme manager</h3><p class="zc-muted">Managers can do everything on these screens, without a website login. They also mentor.</p>' +
+					'<div class="zc-r2"><label>Full name<input data-f="name" autocomplete="off"></label><label>WhatsApp number<input data-f="phone" type="tel" placeholder="+254 7…"></label></div>' +
+					'<label>Email <small>(optional)</small><input data-f="email" type="email"></label>' +
+					'<label class="zc-check"><input type="checkbox" data-f="lead"> Make them the lead mentor</label>' +
+					'<p class="zc-msg" role="status"></p><button class="zc-btn" data-op="add_manager" data-wa>Add and send their link</button></section>';
+			}
+			$('#zc-pp').innerHTML = html;
+			bindActs($('#zc-pp'));
+			$$('[data-auto]').forEach(function (s) { s.onchange = function () { $('[data-op=assign]', s.closest('[data-card]')).click(); }; });
+			jump();
+		}).catch(function (err) { failed('zc-pp', err); });
+	}
+
+	function pmCard(M, c) {
+		var d = daysAgo(c.last), future = c.session && c.session > Date.now() / 1000 - 3600;
+		return '<article class="zc-card zc-mm" id="pm' + c.id + '" data-card data-id="' + c.id + '"><div class="zc-mrow"><div class="zc-av">' + esc(c.first.charAt(0)) + '</div><div><b>' + esc(c.name) + '</b>' + (c.minor ? ' <span class="zc-badge fix">Under 18</span>' : '') + (c.partner ? ' <span class="zc-badge done">Ground partner</span>' : '') +
+			'<small>' + esc(c.areaName || 'Profile not confirmed yet') + (c.place ? ' · ' + esc(c.place) : '') + ' · +' + esc(c.phone) + '</small></div>' +
+			'<a class="zc-btn sm wa" href="' + personWa(c.phone) + '" target="_blank" rel="noopener">WhatsApp</a></div>' +
+			'<div class="zc-mmeta">' + stepDots(c.steps) + '<span class="zc-muted">' + (c.cert ? 'Certificate issued' : (!c.active ? 'Welcome link not opened' : (d === null ? '' : 'Active ' + (d === 0 ? 'today' : d + ' day' + (d === 1 ? '' : 's') + ' ago')))) + '</span></div>' +
+			'<label>Mentor' + mentorSelect(M, c.mentor, ' data-auto') + '</label><button data-op="assign" hidden></button>' +
+			'<div class="zc-sessf"><small>' + (future ? 'Next session: <b>' + esc(when(c.session, true)) + '</b>' : 'No session set') + '</small><div class="zc-r2"><label>Date and time <small>(your time)</small><input type="datetime-local" data-f="ts" value="' + esc(future ? localInput(c.session) : '') + '"></label>' +
+			'<label>Meet link<input type="url" data-f="meet" value="' + esc(c.meet || c.defMeet || '') + '" placeholder="https://meet.google.com/…"></label></div></div>' +
+			'<p class="zc-msg" role="status"></p><div class="zc-row zc-acts"><button class="zc-btn sm" data-op="session" data-wa>Save session &amp; tell mentee</button>' +
+			'<button class="zc-btn ghost sm" data-op="resend" data-wa>' + (c.active ? 'New login link' : 'Resend welcome link') + '</button>' +
+			(d !== null && d > 14 && !c.cert ? '<button class="zc-btn ghost sm" data-op="nudge" data-wa>Nudge</button>' : '') +
+			(c.cert && !c.partner ? '<button class="zc-btn ghost sm" data-op="partner">Make ground partner</button>' : '') +
+			'<button class="zc-btn ghost sm danger" data-op="delete" data-confirm="Permanently delete ' + esc(c.name) + ' and all their work? This cannot be undone.">Delete</button></div></article>';
+	}
+
+	function prCard(x) {
+		var acts = '';
+		if (x.lead) {
+			acts = '<span class="zc-muted">Mentees without another mentor are theirs. Change the lead mentor in Settings.</span>';
+		} else {
+			acts = '<button class="zc-btn ghost sm" data-op="capacity">Save capacity</button><button class="zc-btn ghost sm" data-op="pause">' + (x.paused ? 'Resume' : 'Pause') + '</button>';
+		}
+		if (!x.admin) {
+			acts += '<button class="zc-btn ghost sm" data-op="mresend" data-wa>' + (x.active ? 'New login link' : 'Resend welcome link') + '</button>';
+			if (!x.self) { acts += '<button class="zc-btn ghost sm" data-op="toggle_manager">' + (x.manager ? 'Remove manager access' : 'Make manager') + '</button>'; }
+			if (!x.lead && !x.self) { acts += '<button class="zc-btn ghost sm danger" data-op="deactivate" data-confirm="Deactivate ' + esc(x.name) + '? Their mentees move to the lead mentor and their review history is kept.">Deactivate</button>'; }
+		}
+		return '<article class="zc-card zc-mm" id="pr' + x.id + '" data-card data-id="' + x.id + '"><div class="zc-mrow"><div class="zc-av">' + esc(x.name.charAt(0)) + '</div><div><b>' + esc(x.name) + '</b>' +
+			(x.lead ? ' <span class="zc-badge done">Lead mentor</span>' : '') + (x.manager ? ' <span class="zc-badge wait">Manager</span>' : '') + (x.paused ? ' <span class="zc-badge">Paused</span>' : (!x.active ? ' <span class="zc-badge open">Link not opened</span>' : '')) +
+			'<small>' + esc(x.org || '') + (x.phone ? (x.org ? ' · ' : '') + '+' + esc(x.phone) : '') + '</small></div>' + (x.phone ? '<a class="zc-btn sm wa" href="' + personWa(x.phone) + '" target="_blank" rel="noopener">WhatsApp</a>' : '') + '</div>' +
+			'<p class="zc-mmeta"><span><b>' + x.load + '</b> mentee' + (x.load === 1 ? '' : 's') + '</span>' + (x.lead ? '' : '<label class="zc-inl">Can take <input type="number" min="0" max="20" data-f="capacity" value="' + x.cap + '"></label>') + '</p>' +
+			'<p class="zc-msg" role="status"></p><div class="zc-row zc-acts">' + acts + '</div></article>';
+	}
+
+	function report() {
+		shell(head('Programme', 'Programme <em>report</em>', 'Live figures for sponsors and partners.') + loading('zc-rp'), { wide: true });
+		var my = ++seq;
+		api('manage/report').then(function (R) {
+			if (my !== seq) { return; }
+			var keys = Object.keys(R.funnel), max = Math.max.apply(null, keys.map(function (k) { return R.funnel[k]; }).concat([1]));
+			var html = '<section class="zc-card"><div class="zc-step-h"><h3>Mentee journey</h3><button class="zc-btn sm" id="zc-csv">Download CSV</button></div>' +
+				keys.map(function (k) { var v = R.funnel[k]; return '<div class="zc-bar"><span>' + esc(k) + '</span><div><i style="width:' + Math.max(1, Math.round(v / max * 100)) + '%"></i><b>' + v + '</b></div></div>'; }).join('') + '</section>';
+			html += '<div class="zc-grid2">' + Object.keys(R.by).map(function (dim) {
+				var vals = R.by[dim], ks = Object.keys(vals);
+				return '<section class="zc-card"><h3>By ' + esc(dim.toLowerCase()) + '</h3>' + (ks.length ? '<table class="zc-tbl"><thead><tr><th>' + esc(dim) + '</th><th>Mentees</th><th>Certified</th></tr></thead><tbody>' + ks.map(function (k) { return '<tr><td>' + esc(k) + '</td><td>' + vals[k][0] + '</td><td>' + vals[k][1] + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="zc-muted">No mentees yet.</p>') + '</section>';
+			}).join('') + '</div><p class="zc-fine">Baseline and end-of-programme answers (confidence, income activity, community project) are in the CSV.</p>';
+			$('#zc-rp').innerHTML = html;
+			$('#zc-csv').onclick = function () {
+				var q = function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+				var csv = [R.head].concat(R.rows).map(function (r) { return r.map(q).join(','); }).join('\r\n');
+				var a = document.createElement('a');
+				a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
+				a.download = 'seedling-to-canopy-' + new Date().toISOString().slice(0, 10) + '.csv';
+				document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+			};
+		}).catch(function (err) { failed('zc-rp', err); });
+	}
+
+	function settings() {
+		shell(head('Programme', 'Programme <em>settings</em>', 'Who gets alerts, who signs, and your cohorts.') + loading('zc-st'), { wide: true });
+		var my = ++seq;
+		api('manage/settings').then(function (S) {
+			if (my !== seq) { return; }
+			var s = S.s;
+			var field = function (k, label, type, hint) { return '<label>' + label + (hint ? ' <small>(' + hint + ')</small>' : '') + '<input data-f="' + k + '" type="' + (type || 'text') + '" value="' + esc(s[k]) + '"></label>'; };
+			var html = '<section class="zc-card" data-card id="set"><h3>General</h3>' +
+				'<label>Lead mentor <small>(mentees without another mentor are theirs)</small><select data-f="lead">' + S.leads.map(function (l) { return '<option value="' + l.id + '"' + (l.id === +s.lead ? ' selected' : '') + '>' + esc(l.name) + '</option>'; }).join('') + '</select></label>' +
+				'<div class="zc-r2">' + field('notify', 'Send alerts to', 'email') + field('whatsapp', 'WhatsApp help number', 'tel') + '</div>' +
+				field('sender', 'Messages signed by') +
+				'<div class="zc-r2">' + field('signer', 'Certificate signed by') + field('role', 'Signer’s title') + '</div>' +
+				'<p class="zc-msg" role="status"></p><button class="zc-btn" data-op="save_settings">Save settings</button></section>';
+			html += '<h2 class="zc-h2">Cohorts</h2><p class="zc-muted">New mentees join the newest cohort. Join codes are only for group sign-ups at ' + esc(S.joinUrl.replace(/^https?:\/\//, '')) + '; accepted applicants get a personal link.</p>' +
+				S.cohorts.map(function (c) { return cohortCard(c); }).join('') + cohortCard(null);
+			html += '<h2 class="zc-h2">Email</h2><section class="zc-card" data-card><p class="zc-muted">Alerts go to ' + esc(s.notify) + '.</p><p class="zc-msg" role="status"></p><button class="zc-btn ghost sm" data-op="testmail">Send a test email</button>' +
+				(S.log.length ? '<table class="zc-tbl" style="margin-top:14px"><thead><tr><th>When</th><th>To</th><th>Subject</th><th></th></tr></thead><tbody>' + S.log.map(function (l) { return '<tr><td>' + esc(l.when) + '</td><td>' + esc(l.to) + '</td><td>' + esc(l.subject) + '</td><td>' + (l.ok ? '<span class="zc-badge done">Sent</span>' : '<span class="zc-badge fix" title="' + esc(l.err) + '">Failed</span>') + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="zc-muted">No emails sent yet.</p>') + '</section>';
+			$('#zc-st').innerHTML = html;
+			bindActs($('#zc-st'));
+			jump();
+		}).catch(function (err) { failed('zc-st', err); });
+	}
+
+	function cohortCard(c) {
+		return '<section class="zc-card" data-card id="' + (c ? 'co' + c.id : 'conew') + '" data-id="' + (c ? c.id : '') + '"><div class="zc-step-h"><h3>' + (c ? esc(c.title) : 'Add a cohort') + '</h3>' + (c ? '<span class="zc-muted">' + c.count + ' mentee' + (c.count === 1 ? '' : 's') + (c.newest ? ' · newest' : '') + '</span>' : '') + '</div>' +
+			'<label>Name<input data-f="title" value="' + esc(c ? c.title : '') + '" placeholder="e.g. 2027 Intake 1"></label>' +
+			'<div class="zc-r2"><label>Join code<input data-f="code" value="' + esc(c ? c.code : '') + '" placeholder="Created for you" style="text-transform:uppercase"></label><label>Start date<input type="date" data-f="start" value="' + esc(c ? c.start : '') + '"></label></div>' +
+			'<p class="zc-msg" role="status"></p><button class="zc-btn ' + (c ? 'ghost ' : '') + 'sm" data-op="save_cohort">' + (c ? 'Save' : 'Add cohort') + '</button></section>';
+	}
+
+	/* ---------------- Router ---------------- */
+
+	function render() {
+		if (!me) { return login(); }
+		if (me.needpass) { return setPassword(); }
+		if (me.reviewer && (!me.mentee || view !== 'home')) {
+			if (view === 'home') { view = me.manager ? 'manage' : 'mentees'; }
+			if (me.manager) {
+				var mv = { manage: manage, people: people, report: report, settings: settings }[view];
+				if (mv) { return mv(); }
+			}
+			if (view !== 'review') { view = 'mentees'; }
+			return view === 'review' ? review() : mentees();
+		}
+		if (!me.mentee) { return login('This account is not part of the programme.'); }
+		if (!me.area || editProfile) { return profile(); }
+		return home();
+	}
+
+	if (C.w) { welcomeLink(); return; }
+	if (!C.logged) { login(); return; }
+	api('me').then(function (r) { me = r; render(); }).catch(function () { login(); });
+})();
