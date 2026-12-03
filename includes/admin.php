@@ -214,7 +214,7 @@ final class Zingira_Canopy_Admin {
 			$log[] = array( 'when' => wp_date( 'j M H:i', $l[0] ), 'ok' => (bool) $l[1], 'to' => $l[2], 'subject' => $l[3], 'err' => isset( $l[4] ) ? $l[4] : '' );
 		}
 		return array(
-			's'       => array_intersect_key( $s, array_flip( array( 'notify', 'whatsapp', 'signer', 'role', 'sender', 'lead' ) ) ),
+			's'       => array_intersect_key( $s, array_flip( array( 'notify', 'whatsapp', 'signer', 'role', 'sender', 'lead', 'from' ) ) ),
 			'leads'   => $leads,
 			'cohorts' => $cohorts,
 			'log'     => $log,
@@ -698,6 +698,13 @@ final class Zingira_Canopy_Admin {
 					if ( '' !== $v ) {
 						$set[ $k ] = $v;
 					}
+				}
+				$fr = sanitize_email( $p( 'from' ) );
+				if ( $fr ) {
+					if ( ! is_email( $fr ) ) {
+						return new WP_Error( 'zcan', 'Enter a valid sending address.' );
+					}
+					$set['from'] = $fr;
 				}
 				$n = sanitize_email( $p( 'notify' ) );
 				if ( ! is_email( $n ) ) {

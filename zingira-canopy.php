@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Zingira Canopy
  * Description:       Seedling to Canopy mentorship platform: applications, one-click acceptance, personal welcome links, mentee profiles, six 90-day pathways, mentor assignment and review, sessions, certificates and sponsor reporting. Works alongside Pentarch Live Edit.
- * Version:           1.4.2
+ * Version:           1.4.3
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Pentarch Systems Solutions for Zingira Pesa
@@ -18,7 +18,7 @@ require_once __DIR__ . '/includes/admin.php';
 
 final class Zingira_Canopy {
 
-	const VERSION = '1.4.2';
+	const VERSION = '1.4.3';
 	const NS      = 'canopy/v1';
 	const WORK    = 'canopy_work';
 	const COHORT  = 'canopy_cohort';
@@ -124,6 +124,7 @@ final class Zingira_Canopy {
 			'main'     => 'https://zingirapesa.com',
 			'lead'     => 0,
 			'sender'   => 'Dr Moffatt Ngugi',
+			'from'     => 'moffattngugi@zingirapesa.com',
 		) );
 		if ( ! $s['lead'] || ! get_userdata( (int) $s['lead'] ) ) {
 			$s['lead'] = self::guess_lead();
@@ -326,7 +327,9 @@ final class Zingira_Canopy {
 		if ( ! $to || ! is_email( $to ) ) {
 			return false;
 		}
-		return wp_mail( $to, $subject, $body . "\n\n—\nSeedling to Canopy · Zingira Pesa\n" . self::settings()['main'] . '/mentorship/' );
+		$from    = self::settings()['from'];
+		$headers = is_email( $from ) ? array( 'From: Zingira Pesa · Seedling to Canopy <' . $from . '>', 'Reply-To: ' . $from ) : array();
+		return wp_mail( $to, $subject, $body . "\n\n—\nSeedling to Canopy · Zingira Pesa\n" . self::settings()['main'] . '/mentorship/', $headers );
 	}
 
 	public static function notify( $subject, $body, $also = 0 ) {

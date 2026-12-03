@@ -734,7 +734,7 @@
 			var html = '<section class="zc-card" data-card id="set"><h3>General</h3>' +
 				'<label>Lead mentor <small>(mentees without another mentor are theirs)</small><select data-f="lead">' + S.leads.map(function (l) { return '<option value="' + l.id + '"' + (l.id === +s.lead ? ' selected' : '') + '>' + esc(l.name) + '</option>'; }).join('') + '</select></label>' +
 				'<div class="zc-r2">' + field('notify', 'Send alerts to', 'email') + field('whatsapp', 'WhatsApp help number', 'tel') + '</div>' +
-				field('sender', 'Messages signed by') +
+				'<div class="zc-r2">' + field('sender', 'Messages signed by') + field('from', 'Emails sent from', 'email', 'replies come here') + '</div>' +
 				'<div class="zc-r2">' + field('signer', 'Certificate signed by') + field('role', 'Signer’s title') + '</div>' +
 				'<p class="zc-msg" role="status"></p><button class="zc-btn" data-op="save_settings">Save settings</button></section>';
 			html += '<h2 class="zc-h2">Cohorts</h2><p class="zc-muted">New mentees join the newest cohort. Join codes are only for group sign-ups at ' + esc(S.joinUrl.replace(/^https?:\/\//, '')) + '; accepted applicants get a personal link.</p>' +
