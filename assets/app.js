@@ -92,13 +92,13 @@
 	/* ---------------- Personal welcome link ---------------- */
 
 	function welcomeLink() {
-		shell('<section class="zc-hero"><span class="zc-eyebrow">Seedling · Sapling · Canopy</span><h1>Welcome to <em>My Canopy</em></h1><p>Your personal link is ready. Press the button to open your account.</p></section>' +
-			'<div class="zc-card zc-auth"><p class="zc-msg" role="status"></p><button class="zc-btn" id="zc-go">Continue</button><p class="zc-fine">This link works once. Afterwards, log in with your WhatsApp number and the password you choose next.</p></div>');
-		var b = $('#zc-go');
+		shell('<section class="zc-hero"><span class="zc-eyebrow">Seedling · Sapling · Canopy</span><h1>Welcome' + (C.wn ? ', <em>' + esc(C.wn) + '</em>' : ' to <em>My Canopy</em>') + '</h1><p>' + (C.wn ? 'This is your personal link to My Canopy. If you are not ' + esc(C.wn) + ', please close this page.' : 'Your personal link is ready. Press the button to open your account.') + '</p></section>' +
+			'<div class="zc-card zc-auth"><p class="zc-msg" role="status"></p><button class="zc-btn" id="zc-go">' + (C.wn ? 'Continue as ' + esc(C.wn) : 'Continue') + '</button><p class="zc-fine">Next, you will choose a password. Until you do, this link keeps working on any phone. After that, log in with your WhatsApp number and password.</p></div>');
+		var b = $('#zc-go'), bl = b.textContent;
 		b.onclick = function () {
 			busy(b, true, 'Opening…');
 			api('welcome', { body: { w: C.w } }).then(function () { location.replace(String(C.home).replace(/\/$/, '') + '/canopy/'); })
-				.catch(function (err) { busy(b, false, 'Continue'); msg($('.zc-msg'), err.message); b.style.display = 'none'; C.w = ''; setTimeout(function () { login(err.message); }, 2600); });
+				.catch(function (err) { busy(b, false, bl); msg($('.zc-msg'), err.message); b.style.display = 'none'; C.w = ''; setTimeout(function () { login(err.message); }, 2600); });
 		};
 	}
 
@@ -113,7 +113,8 @@
 				'<form id="zc-login" novalidate><h2 class="zc-h2">Log in</h2><label>WhatsApp number or email<input name="id" required autocomplete="username" inputmode="tel" placeholder="+254 7…"></label>' +
 				'<label>Password<input name="password" type="password" required autocomplete="current-password"></label>' +
 				'<p class="zc-msg" role="status">' + esc(note || '') + '</p><button class="zc-btn" type="submit">Log in</button>' +
-				'<p class="zc-fine">Forgot your password or lost your link? <a href="' + waLink('Hello, please send me a new My Canopy link.') + '" target="_blank" rel="noopener">Ask for a new link on WhatsApp</a>.</p>' +
+				'<div class="zc-lost"><button type="button" class="zc-btn ghost sm" id="zc-lost">Lost your link or password?</button>' +
+				'<div id="zc-lostf" hidden><label>Your full name<input id="zc-lostn" autocomplete="name"></label><a class="zc-btn sm wa" id="zc-losta" href="#" target="_blank" rel="noopener">Ask for a new link on WhatsApp</a><p class="zc-fine" style="text-align:left">We will send you a new personal link. Older links stop working.</p></div></div>' +
 				'<p class="zc-fine">New here? Accepted applicants receive a personal link on WhatsApp. <a href="' + esc(C.main) + '/mentorship/#apply" target="_blank" rel="noopener">Apply for the mentorship</a> · <a href="#" data-t="join">I have a group code</a></p></form>'
 				:
 				'<form id="zc-join" novalidate><h2 class="zc-h2">Join with a group code</h2><label>Group code<input name="code" required autocomplete="off" value="' + esc(C.code) + '" style="text-transform:uppercase"></label>' +
@@ -127,6 +128,14 @@
 			'</div>'
 		);
 		$$('[data-t]').forEach(function (b) { b.onclick = function (e) { e.preventDefault(); login('', b.getAttribute('data-t')); }; });
+		var lost = $('#zc-lost');
+		if (lost) {
+			lost.onclick = function () { $('#zc-lostf').hidden = false; lost.hidden = true; $('#zc-lostn').focus(); };
+			$('#zc-losta').onclick = function () {
+				var nm = $('#zc-lostn').value.trim(), num = ($('[name=id]') || {}).value || '';
+				this.href = waLink('Hello, I need a new My Canopy link.' + (nm ? '\nName: ' + nm : '') + (num.trim() ? '\nWhatsApp: ' + num.trim() : ''));
+			};
+		}
 		var f = $('#zc-join') || $('#zc-login');
 		f.onsubmit = function (e) {
 			e.preventDefault();

@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Zingira Canopy
  * Description:       Seedling to Canopy mentorship platform: applications, one-click acceptance, personal welcome links, mentee profiles, six 90-day pathways, mentor assignment and review, sessions, certificates and sponsor reporting. Works alongside Pentarch Live Edit.
- * Version:           1.2.0
+ * Version:           1.2.1
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Pentarch Systems Solutions for Zingira Pesa
@@ -18,7 +18,7 @@ require_once __DIR__ . '/includes/admin.php';
 
 final class Zingira_Canopy {
 
-	const VERSION = '1.2.0';
+	const VERSION = '1.2.1';
 	const NS      = 'canopy/v1';
 	const WORK    = 'canopy_work';
 	const COHORT  = 'canopy_cohort';
@@ -566,6 +566,13 @@ final class Zingira_Canopy {
 			'code'   => isset( $_GET['code'] ) ? sanitize_text_field( wp_unslash( $_GET['code'] ) ) : '', // phpcs:ignore WordPress.Security.NonceVerification
 			'w'      => get_query_var( 'zcan_key' ) ? preg_replace( '/[^0-9A-Za-z]/', '', (string) get_query_var( 'zcan_key' ) ) : ( isset( $_GET['invite'] ) ? preg_replace( '/[^0-9a-f.]/', '', sanitize_text_field( wp_unslash( $_GET['invite'] ) ) ) : '' ), // phpcs:ignore WordPress.Security.NonceVerification
 		);
+		$boot['wn'] = '';
+		if ( $boot['w'] && false === strpos( $boot['w'], '.' ) && 12 === strlen( $boot['w'] ) ) {
+			$f = get_users( array( 'meta_key' => '_zcan_tok', 'meta_value' => hash( 'sha256', $boot['w'] ), 'number' => 1 ) );
+			if ( $f && (int) get_user_meta( $f[0]->ID, '_zcan_tok_exp', true ) > time() ) {
+				$boot['wn'] = self::first_name( $f[0]->display_name );
+			}
+		}
 		header( 'Referrer-Policy: no-referrer' );
 		?><!doctype html>
 <html lang="en-GB"><head>
@@ -799,7 +806,7 @@ final class Zingira_Canopy {
 		$hash  = $uid ? (string) get_user_meta( $uid, '_zcan_tok', true ) : '';
 		$exp   = $uid ? (int) get_user_meta( $uid, '_zcan_tok_exp', true ) : 0;
 		if ( ! $hash || ! $tok || ! hash_equals( $hash, hash( 'sha256', $tok ) ) ) {
-			return new WP_Error( 'zcan_link', 'This link has already been used or is not valid. Log in with your WhatsApp number and password, or ask us for a new link.', array( 'status' => 403 ) );
+			return new WP_Error( 'zcan_link', 'This link is no longer active. Log in with your WhatsApp number and password, or ask us for a new link.', array( 'status' => 403 ) );
 		}
 		if ( $exp < time() ) {
 			return new WP_Error( 'zcan_link', 'This link has expired. Ask us on WhatsApp for a new one.', array( 'status' => 403 ) );
@@ -807,8 +814,7 @@ final class Zingira_Canopy {
 		if ( get_user_meta( $uid, '_zcan_off', true ) ) {
 			return new WP_Error( 'zcan_off', 'This account is no longer active.', array( 'status' => 403 ) );
 		}
-		delete_user_meta( $uid, '_zcan_tok' );
-		delete_user_meta( $uid, '_zcan_tok_exp' );
+		/* The link keeps working until a password is chosen (or it expires), so a busy member can come back on any phone. */
 		update_user_meta( $uid, '_zcan_needpass', 1 );
 		update_user_meta( $uid, '_zcan_activated', get_user_meta( $uid, '_zcan_activated', true ) ? get_user_meta( $uid, '_zcan_activated', true ) : time() );
 		self::touch( $uid );
@@ -825,6 +831,8 @@ final class Zingira_Canopy {
 		$uid = get_current_user_id();
 		wp_set_password( $pass, $uid );
 		delete_user_meta( $uid, '_zcan_needpass' );
+		delete_user_meta( $uid, '_zcan_tok' );
+		delete_user_meta( $uid, '_zcan_tok_exp' );
 		/* The new session must also sign the nonce we return, or the next request fails. */
 		add_action( 'set_logged_in_cookie', function ( $cookie ) {
 			$_COOKIE[ LOGGED_IN_COOKIE ] = $cookie;

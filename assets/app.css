@@ -225,3 +225,6 @@ legend{font-weight:800;font-size:14px;margin-bottom:8px;padding:0}
 .zc-hl{animation:zchl 2.4s ease}
 @keyframes zchl{0%,40%{box-shadow:0 0 0 3px var(--gold)}100%{box-shadow:var(--sh)}}
 @media(max-width:560px){.zc-stats{grid-template-columns:1fr 1fr}.zc-bar{grid-template-columns:110px 1fr;font-size:13px}.zc-dl{grid-template-columns:1fr}.zc-dl dd{margin-bottom:6px}.zc-acts>.zc-btn{flex:1 1 auto}}
+.zc-lost{margin-top:16px;text-align:center}
+.zc-lost #zc-lostf{text-align:left}
+.zc-lost .zc-btn.wa{width:100%;margin-top:4px}
