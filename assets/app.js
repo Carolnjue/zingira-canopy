@@ -178,45 +178,96 @@
 			return '<label><input type="radio" name="' + name + '" value="' + esc(o[0]) + '"' + (String(val) === String(o[0]) ? ' checked' : '') + '><span>' + esc(o[1]) + '</span></label>';
 		}).join('') + '</div>';
 	}
-	var CONF = [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5']];
-	var INCOME = [['no', 'Not yet'], ['some', 'Sometimes'], ['yes', 'Yes, regularly']];
+	var CONF = [['1', 'Nothing yet'], ['2', 'A little'], ['3', 'Some'], ['4', 'Quite a lot'], ['5', 'A lot']];
+	var INCOME = [['no', 'Not yet'], ['some', 'A little'], ['yes', 'Yes, regularly']];
 	var PROJECT = [['no', 'Not yet'], ['yes', 'Yes']];
+	var HOPES = ['Learn a new skill', 'Find a job or internship', 'Start earning from nature work', 'Help my community', 'Meet people in this field'];
+	var HARD = ['I only have a phone, no laptop', 'Paying for data bundles', 'Transport', 'Little free time'];
+	var Q = {
+		conf: 'How much do you know about jobs and income in nature and climate?',
+		income: 'Have you ever earned money from farming, nature or environmental work?',
+		project: 'Have you ever organised something in your community, such as a clean-up, a group or an event?'
+	};
+	function chips(name, list, val) {
+		var have = String(val || '').split(/\s*;\s*/);
+		var extra = have.filter(function (x) { return x && list.indexOf(x) < 0; }).join('; ');
+		return '<div class="zc-chips" data-chips="' + name + '">' + list.map(function (o) {
+			return '<label><input type="checkbox" value="' + esc(o) + '"' + (have.indexOf(o) > -1 ? ' checked' : '') + '><span>' + esc(o) + '</span></label>';
+		}).join('') + '</div><input name="' + name + '_x" class="zc-other" value="' + esc(extra) + '" placeholder="Anything else? (optional)">';
+	}
+	function chipVal(f, name) {
+		var v = $$('[data-chips=' + name + '] input:checked', f).map(function (x) { return x.value; });
+		var x = f.elements[name + '_x'].value.trim();
+		if (x) { v.push(x); }
+		return v.join('; ');
+	}
 
 	function profile() {
 		var c = me.compass || {}, s = me.seed || {}, keys = Object.keys(me.areas);
 		var area = c.area || me.area || me.pref || '';
 		var place = c.place || s.place || '';
 		var first = !me.area;
-		shell('<div class="zc-card zc-compass"><span class="zc-eyebrow">' + (me.needpassDone ? 'Step 2 of 2' : 'Mentorship Profile') + '</span><h2>Your <em>Mentorship Profile</em></h2>' +
-			'<p class="zc-lead">We have filled in what you told us when you applied. Check it, change anything, and press Confirm.</p><form id="zc-cf" novalidate>' +
-			'<fieldset><legend>Practice area</legend><div class="zc-areas">' + keys.map(function (k) {
+		shell('<div class="zc-card zc-compass"><span class="zc-eyebrow">' + (first ? 'Before you start' : 'My profile') + '</span><h2>' + (first ? 'Let’s get you <em>started</em>' : 'Your <em>profile</em>') + '</h2>' +
+			(first ? '<div class="zc-new"><b>No experience needed.</b> Seedling to Canopy is for beginners. Your mentor teaches you step by step, and each task tells you exactly what to do. Answer as you are today: there are no wrong answers.</div>' : '') +
+			'<form id="zc-cf" novalidate>' +
+			'<fieldset><legend><span class="zc-n">1</span>What would you like to learn?</legend><p class="zc-hint">Choose the one that interests you most. You can talk it over with your mentor in your first call.</p><div class="zc-areas">' + keys.map(function (k) {
 				var a = me.areas[k];
-				return '<label class="zc-area' + (area === k ? ' on' : '') + '" style="--c:' + esc(a.color) + '"><input type="radio" name="area" value="' + k + '"' + (area === k ? ' checked' : '') + '><b>' + esc(a.name) + '</b><span>' + esc(a.intro) + '</span></label>';
+				return '<label class="zc-area' + (area === k ? ' on' : '') + '" style="--c:' + esc(a.color) + '"><input type="radio" name="area" value="' + k + '"' + (area === k ? ' checked' : '') + '><b>' + esc(a.name) + '</b><span>' + esc(a.plain || a.intro) + '</span></label>';
 			}).join('') + '</div></fieldset>' +
-			'<label>The place where you will do your project<input name="place" value="' + esc(place) + '" placeholder="e.g. Kitengela river, Kajiado County"></label>' +
-			'<label>Skills you want to grow<textarea name="growth" rows="2" placeholder="e.g. mapping, writing proposals, talking to farmers">' + esc(c.growth) + '</textarea></label>' +
-			'<label>Help you need from us <small>(optional)</small><textarea name="help" rows="2" placeholder="e.g. use of a laptop, data bundles, an introduction to the county office">' + esc(c.help) + '</textarea></label>' +
-			(first ? '<fieldset class="zc-base"><legend>Three quick questions</legend><p class="zc-muted">We ask these again at the end to see how much the programme helped.</p>' +
-				'<p class="zc-q">How confident do you feel about working in climate and nature? <small>1 = not at all, 5 = very</small></p>' + scale('b_conf', '', CONF) +
-				'<p class="zc-q">Do you earn any income from nature or climate work?</p>' + scale('b_income', '', INCOME) +
-				'<p class="zc-q">Have you ever led a project in your community?</p>' + scale('b_project', '', PROJECT) + '</fieldset>' : '') +
+			'<fieldset><legend><span class="zc-n">2</span>Where do you live?</legend><p class="zc-hint">Your tasks happen close to home. You do not need a project yet: you will find one in your first month.</p>' +
+			'<input name="place" value="' + esc(place) + '" placeholder="Village, estate or town, and county" aria-label="Where you live"></fieldset>' +
+			'<fieldset><legend><span class="zc-n">3</span>What do you hope to get from this?</legend><p class="zc-hint">Tick any that apply.</p>' + chips('growth', HOPES, c.growth) + '</fieldset>' +
+			'<fieldset><legend><span class="zc-n">4</span>Could anything make it hard to take part? <small>(optional)</small></legend><p class="zc-hint">This helps your mentor plan around it. It will not affect your place.</p>' + chips('help', HARD, c.help) + '</fieldset>' +
+			(first ? '<fieldset class="zc-base"><legend><span class="zc-n">5</span>Where you are starting from</legend><p class="zc-hint">We ask the same three questions at the end, so you can see how far you have come. Most people start with “Not yet”, and that is fine.</p>' +
+				'<p class="zc-q">' + Q.conf + '</p>' + scale('b_conf', '', CONF) +
+				'<p class="zc-q">' + Q.income + '</p>' + scale('b_income', '', INCOME) +
+				'<p class="zc-q">' + Q.project + '</p>' + scale('b_project', '', PROJECT) + '</fieldset>' : '') +
 			'<input type="hidden" name="roots" value="' + esc(c.roots || s.roots || '') + '"><input type="hidden" name="light" value="' + esc(c.light || s.light || '') + '">' +
-			'<p class="zc-msg" role="status"></p><div class="zc-row">' + (first ? '<span></span>' : '<button type="button" class="zc-btn ghost" id="zc-cancel">Cancel</button>') + '<button class="zc-btn" type="submit">' + (first ? 'Confirm and start' : 'Save') + '</button></div></form></div>');
+			'<p class="zc-msg" role="status"></p><div class="zc-row">' + (first ? '<span></span>' : '<button type="button" class="zc-btn ghost" id="zc-cancel">Cancel</button>') + '<button class="zc-btn" type="submit">' + (first ? 'Start my mentorship' : 'Save') + '</button></div></form></div>');
 		var f = $('#zc-cf');
 		$$('.zc-area input', f).forEach(function (r) { r.onchange = function () { $$('.zc-area', f).forEach(function (x) { x.classList.toggle('on', $('input', x).checked); }); }; });
 		var cancel = $('#zc-cancel'); if (cancel) { cancel.onclick = function () { editProfile = false; render(); }; }
 		f.onsubmit = function (e) {
 			e.preventDefault();
 			var d = formData(f), m = $('.zc-msg', f), b = $('button[type=submit]', f), label = b.textContent;
-			if (!d.area) { return msg(m, 'Choose your practice area.'); }
-			if (!d.place) { return msg(m, 'Name the place where you will do your project.'); }
-			if (first && (!d.b_conf || !d.b_income || !d.b_project)) { return msg(m, 'Please answer the three quick questions.'); }
+			d.growth = chipVal(f, 'growth'); d.help = chipVal(f, 'help'); delete d.growth_x; delete d.help_x;
+			if (!d.area) { return msg(m, 'Choose what you would like to learn.'); }
+			if (!d.place) { return msg(m, 'Tell us where you live.'); }
+			if (first && (!d.b_conf || !d.b_income || !d.b_project)) { return msg(m, 'Please answer the three questions in part 5.'); }
 			busy(b, true, label);
-			api('compass', { body: d }).then(function (r) { me = r; editProfile = false; render(); if (first) { toast('Profile confirmed. Your mentor has been told.'); } })
+			api('compass', { body: d }).then(function (r) { me = r; editProfile = false; render(); if (first) { toast('You are in! Your mentor has been told.'); } })
 				.catch(function (err) { busy(b, false, label); msg(m, err.message); });
 		};
 	}
 	var editProfile = false;
+
+
+	/* ---------------- Finding My Canopy again ---------------- */
+
+	var installEvt = null;
+	window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installEvt = e; });
+	function standalone() { return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone; }
+	function handy() {
+		if (standalone() || store('handy')) { return ''; }
+		var addr = String(C.app || '').replace(/^https?:\/\//, '').replace(/\/$/, '');
+		return '<section class="zc-card zc-handy" id="zc-handy"><button class="zc-x" id="zc-hx" aria-label="Close">×</button><h3>Keep My Canopy handy</h3>' +
+			'<p>Come back any time at <b>' + esc(addr) + '</b> and log in with your WhatsApp number and password.</p>' +
+			'<div class="zc-row zc-acts"><button class="zc-btn sm" id="zc-inst">Add to my home screen</button>' +
+			'<a class="zc-btn ghost sm" href="https://wa.me/?text=' + encodeURIComponent('My Canopy (Seedling to Canopy): ' + C.app) + '" target="_blank" rel="noopener">Save the link in WhatsApp</a></div>' +
+			'<p class="zc-fine zc-ih" hidden></p></section>';
+	}
+	function bindHandy() {
+		var x = $('#zc-hx'), b = $('#zc-inst');
+		if (x) { x.onclick = function () { store('handy', 1); $('#zc-handy').remove(); }; }
+		if (b) {
+			b.onclick = function () {
+				if (installEvt) { installEvt.prompt(); installEvt.userChoice.then(function (r) { if (r.outcome === 'accepted') { store('handy', 1); var h = $('#zc-handy'); if (h) { h.remove(); } toast('Added. Look for My Canopy on your home screen.'); } }); return; }
+				var ios = /iphone|ipad|ipod/i.test(navigator.userAgent), t = $('.zc-ih');
+				t.hidden = false; t.style.textAlign = 'left';
+				t.innerHTML = ios ? 'In Safari, tap the <b>Share</b> button, then <b>Add to Home Screen</b>.' : 'Open your browser menu <b>⋮</b>, then tap <b>Add to Home screen</b> or <b>Install app</b>.';
+			};
+		}
+	}
 
 	/* ---------------- Mentee home ---------------- */
 
@@ -255,9 +306,9 @@
 			cert = '<section class="zc-card zc-cert"><span class="zc-eyebrow">Canopy reached</span><h2>Congratulations, <em>' + esc(me.first) + '</em>!</h2><p>You have completed Seedling to Canopy. Your certificate is ready to download and share.</p><a class="zc-btn" href="' + esc(me.cert) + '" target="_blank" rel="noopener">Open my certificate</a></section>';
 			if (!me.exitDone) {
 				cert += '<section class="zc-card"><h3>Before you go: three quick questions</h3><p class="zc-muted">The same questions as at the start, so we can see what changed.</p><form id="zc-exit" novalidate>' +
-					'<p class="zc-q">How confident do you feel now about working in climate and nature? <small>1 = not at all, 5 = very</small></p>' + scale('conf', '', CONF) +
-					'<p class="zc-q">Do you now earn any income from nature or climate work?</p>' + scale('income', '', INCOME) +
-					'<p class="zc-q">Have you now led a project in your community?</p>' + scale('project', '', PROJECT) +
+					'<p class="zc-q">' + Q.conf.replace('do you know', 'do you know now') + '</p>' + scale('conf', '', CONF) +
+					'<p class="zc-q">' + Q.income.replace('Have you ever', 'Have you now') + '</p>' + scale('income', '', INCOME) +
+					'<p class="zc-q">' + Q.project.replace('Have you ever', 'Have you now') + '</p>' + scale('project', '', PROJECT) +
 					'<label>What will you do next?<textarea name="next" rows="2"></textarea></label><p class="zc-msg" role="status"></p><button class="zc-btn" type="submit">Send</button></form></section>';
 			}
 		}
@@ -275,10 +326,12 @@
 			return '<article class="zc-card zc-step ' + st + (i === current ? ' now' : '') + '" id="step' + i + '">' + inner + '</article>';
 		}).join('');
 
-		shell(head + (me.cert ? cert : mentorCard()) + (me.cert ? '' : cert) + cards +
+		var newbie = done === 0 && !me.cert ? '<section class="zc-card zc-new"><b>New to this? That is expected.</b> Each task below says what to do and what to send. Your mentor explains it in your first call, and you can message them any time you are stuck. Asking questions is part of learning.</section>' : '';
+		shell(head + handy() + (me.cert ? cert : mentorCard()) + (me.cert ? '' : cert) + newbie + cards +
 			'<section class="zc-card zc-tips"><h3>Your rhythm</h3><ul><li>About <b>3 hours a week</b> on your assignment.</li><li>A <b>WhatsApp update</b> to your mentor every two weeks.</li><li>One <b>30-minute call</b> a month.</li></ul></section>' +
 			'<section class="zc-card zc-tips zc-safe"><h3>Stay safe in the field</h3><ul><li>Visit places in <b>daylight</b>, and go with a friend or family member if you can.</li><li>Ask <b>permission</b> before going onto private or community land.</li><li>Ask before you <b>photograph people</b>, and never share photos of children.</li><li>Keep away from wild animals, fast water and steep ground. <b>No task is worth getting hurt.</b></li></ul></section>');
 		$('#zc-edit').onclick = function () { editProfile = true; render(); };
+		bindHandy();
 		$$('.zc-wf').forEach(bindWork);
 		var ex = $('#zc-exit');
 		if (ex) {
@@ -389,7 +442,7 @@
 			html += '<section class="zc-card"><h3>My availability</h3><form id="zc-ms" novalidate><div class="zc-r2"><label>Mentees I can take<input name="capacity" type="number" min="0" max="20" value="' + esc(me.capacity || 0) + '"></label>' +
 				'<label>My usual Google Meet link<input name="meet" type="url" value="' + esc(me.meet || '') + '" placeholder="https://meet.google.com/…"></label></div>' +
 				'<label class="zc-check"><input type="checkbox" name="paused"' + (me.paused ? ' checked' : '') + '> Pause new mentees for now</label><p class="zc-msg" role="status"></p><button class="zc-btn ghost" type="submit">Save</button></form></section>';
-			$('#zc-ml').innerHTML = html;
+			$('#zc-ml').innerHTML = (me.manager ? '' : handy()) + html; bindHandy();
 			$$('[data-jump]').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); view = 'review'; history.replaceState(null, '', '#review'); render(); }; });
 			$$('.zc-mm').forEach(bindMentee);
 			var ms = $('#zc-ms');
@@ -410,7 +463,7 @@
 			'<small>' + esc(c.areaName ? c.areaName.replace(/&amp;/g, '&') : 'Profile not confirmed yet') + (c.place ? ' · ' + esc(c.place) : '') + '</small></div>' +
 			'<a class="zc-btn sm wa" href="' + personWa(c.phone) + '" target="_blank" rel="noopener">WhatsApp</a></div>' +
 			'<div class="zc-mmeta">' + stepDots(c.steps) + '<span class="zc-muted">' + (c.cert ? 'Certificate issued' : (!c.active ? 'Welcome link not opened' : (d === null ? '' : 'Active ' + (d === 0 ? 'today' : d + ' day' + (d === 1 ? '' : 's') + ' ago')))) + '</span></div>' +
-			(c.growth || c.help ? '<details class="zc-sent"><summary>Their profile</summary>' + (c.growth ? '<p><b>Wants to grow:</b> ' + nl(c.growth) + '</p>' : '') + (c.help ? '<p><b>Help needed:</b> ' + nl(c.help) + '</p>' : '') + '</details>' : '') +
+			(c.growth || c.help ? '<details class="zc-sent"><summary>Their profile</summary>' + (c.growth ? '<p><b>Hopes to get:</b> ' + nl(c.growth) + '</p>' : '') + (c.help ? '<p><b>May find hard:</b> ' + nl(c.help) + '</p>' : '') + '</details>' : '') +
 			'<div class="zc-sessf"><small>' + (future ? 'Next session: <b>' + esc(when(c.session, true)) + '</b>' : 'No session set') + '</small><div class="zc-r2"><label>Date and time <small>(your time)</small><input type="datetime-local" name="ts" value="' + esc(future ? localInput(c.session) : '') + '"></label>' +
 			'<label>Meet link<input type="url" name="meet" value="' + esc(c.meet || me.meet || '') + '" placeholder="https://meet.google.com/…"></label></div>' +
 			'<p class="zc-msg" role="status"></p><div class="zc-row"><button class="zc-btn ghost sm" data-a="resend">' + (c.active ? 'New login link' : 'Resend welcome link') + '</button>' +

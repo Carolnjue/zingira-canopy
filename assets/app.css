@@ -228,3 +228,25 @@ legend{font-weight:800;font-size:14px;margin-bottom:8px;padding:0}
 .zc-lost{margin-top:16px;text-align:center}
 .zc-lost #zc-lostf{text-align:left}
 .zc-lost .zc-btn.wa{width:100%;margin-top:4px}
+/* v1.3 beginner profile + keep handy */
+.zc-new{background:var(--life-l);border:1px solid #CBE8D3;border-radius:14px;padding:14px 16px;margin:12px 0 18px;font-size:15px;line-height:1.55;color:var(--ink)}
+section.zc-card.zc-new{margin:0 0 16px}
+.zc-compass fieldset{border:0;border-top:1px solid var(--line);padding:18px 0 4px;margin:0}
+.zc-compass legend{font:700 18px var(--hf);display:flex;align-items:center;gap:10px;padding:0;float:left;width:100%;margin-bottom:4px}
+.zc-compass legend small{font:500 13px var(--bf);color:var(--ink2)}
+.zc-compass legend+*{clear:both}
+.zc-n{flex:0 0 28px;height:28px;border-radius:50%;background:var(--ink);color:#fff;font:800 14px var(--bf);display:inline-flex;align-items:center;justify-content:center}
+.zc-hint{color:var(--ink2);font-size:14px;margin:4px 0 12px;clear:both}
+.zc-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.zc-chips label{position:relative;cursor:pointer;margin:0}
+.zc-chips input{position:absolute;opacity:0;pointer-events:none}
+.zc-chips span{display:inline-block;border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:9px 14px;font-size:14px;font-weight:600;color:var(--ink2);transition:all .15s}
+.zc-chips input:checked+span{background:var(--life-l);border-color:var(--life);color:var(--life-d)}
+.zc-chips input:checked+span::before{content:'✓ '}
+.zc-chips input:focus-visible+span{outline:2px solid var(--water);outline-offset:2px}
+.zc-other{margin-top:0}
+.zc-scale span{white-space:nowrap}
+.zc-handy{position:relative;border-left:5px solid var(--water)}
+.zc-handy h3{margin:0 0 6px}
+.zc-handy p{margin:0 0 8px}
+.zc-x{position:absolute;top:10px;right:12px;border:0;background:none;font-size:24px;line-height:1;color:var(--ink2);cursor:pointer;padding:4px 8px}

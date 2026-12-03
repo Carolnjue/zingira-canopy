@@ -221,7 +221,7 @@ final class Zingira_Canopy_Admin {
 		return array(
 			'funnel' => $funnel,
 			'by'     => $by,
-			'head'   => array( 'Name', 'WhatsApp', 'Email', 'Country', 'Town', 'Gender', 'Cohort', 'Area', 'Joined', 'Activated', 'Seedling', 'Sapling', 'Canopy', 'Certificate', 'Ground partner', 'Confidence (start)', 'Confidence (end)', 'Income activity (start)', 'Income activity (end)', 'Community project (start)', 'Community project (end)' ),
+			'head'   => array( 'Name', 'WhatsApp', 'Email', 'Country', 'Town', 'Gender', 'Cohort', 'Area', 'Joined', 'Activated', 'Seedling', 'Sapling', 'Canopy', 'Certificate', 'Ground partner', 'Knowledge of the field (start)', 'Knowledge of the field (end)', 'Earned from nature work (start)', 'Earned from nature work (end)', 'Organised a community activity (start)', 'Organised a community activity (end)' ),
 			'rows'   => $rows,
 		);
 	}
@@ -819,7 +819,7 @@ final class Zingira_Canopy_Admin {
 				</tbody></table></div>
 			<?php endforeach; ?>
 			</div>
-			<p class="zc-small" style="margin-top:18px">Baseline and end-of-programme answers (confidence, income activity, community project) are in the CSV.</p>
+			<p class="zc-small" style="margin-top:18px">Start and end answers (knowledge of the field, earnings from nature work, community activity) are in the CSV.</p>
 		</div>
 		<?php
 	}
@@ -832,7 +832,7 @@ final class Zingira_Canopy_Admin {
 		header( 'Content-Type: text/csv; charset=utf-8' );
 		header( 'Content-Disposition: attachment; filename=seedling-to-canopy-' . gmdate( 'Y-m-d' ) . '.csv' );
 		$out = fopen( 'php://output', 'w' );
-		fputcsv( $out, array( 'Name', 'WhatsApp', 'Email', 'Country', 'Town', 'Gender', 'Cohort', 'Area', 'Joined', 'Activated', 'Seedling', 'Sapling', 'Canopy', 'Certificate', 'Ground partner', 'Confidence (start)', 'Confidence (end)', 'Income activity (start)', 'Income activity (end)', 'Community project (start)', 'Community project (end)' ) );
+		fputcsv( $out, array( 'Name', 'WhatsApp', 'Email', 'Country', 'Town', 'Gender', 'Cohort', 'Area', 'Joined', 'Activated', 'Seedling', 'Sapling', 'Canopy', 'Certificate', 'Ground partner', 'Knowledge of the field (start)', 'Knowledge of the field (end)', 'Earned from nature work (start)', 'Earned from nature work (end)', 'Organised a community activity (start)', 'Organised a community activity (end)' ) );
 		foreach ( $rows as $r ) {
 			fputcsv( $out, $r );
 		}

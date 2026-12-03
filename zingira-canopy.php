@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Zingira Canopy
  * Description:       Seedling to Canopy mentorship platform: applications, one-click acceptance, personal welcome links, mentee profiles, six 90-day pathways, mentor assignment and review, sessions, certificates and sponsor reporting. Works alongside Pentarch Live Edit.
- * Version:           1.2.1
+ * Version:           1.3.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Pentarch Systems Solutions for Zingira Pesa
@@ -18,7 +18,7 @@ require_once __DIR__ . '/includes/admin.php';
 
 final class Zingira_Canopy {
 
-	const VERSION = '1.2.1';
+	const VERSION = '1.3.0';
 	const NS      = 'canopy/v1';
 	const WORK    = 'canopy_work';
 	const COHORT  = 'canopy_cohort';
@@ -100,6 +100,7 @@ final class Zingira_Canopy {
 		add_rewrite_rule( '^' . self::BASE . '/certificate/([a-z0-9]{12,40})/?$', 'index.php?zcan=cert&zcan_key=$matches[1]', 'top' );
 		add_rewrite_rule( '^join/([A-Za-z0-9]{12})/?$', 'index.php?zcan=app&zcan_key=$matches[1]', 'top' );
 		add_rewrite_rule( '^' . self::BASE . '/photo/([0-9]+)/?$', 'index.php?zcan=photo&zcan_key=$matches[1]', 'top' );
+		add_rewrite_rule( '^' . self::BASE . '/app\\.webmanifest$', 'index.php?zcan=manifest', 'top' );
 		if ( get_option( 'zcan_rw' ) !== self::VERSION ) {
 			flush_rewrite_rules( false );
 			update_option( 'zcan_rw', self::VERSION );
@@ -533,6 +534,23 @@ final class Zingira_Canopy {
 			self::photo( (int) get_query_var( 'zcan_key' ) );
 			exit;
 		}
+		if ( 'manifest' === $r ) {
+			status_header( 200 );
+			header( 'Content-Type: application/manifest+json' );
+			$icon = get_site_icon_url( 512 );
+			echo wp_json_encode( array(
+				'name'             => 'My Canopy',
+				'short_name'       => 'My Canopy',
+				'description'      => 'Seedling to Canopy mentorship by Zingira Pesa',
+				'start_url'        => home_url( '/' . self::BASE . '/' ),
+				'scope'            => home_url( '/' ),
+				'display'          => 'standalone',
+				'background_color' => '#FBFAF6',
+				'theme_color'      => '#11303F',
+				'icons'            => $icon ? array( array( 'src' => $icon, 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any' ), array( 'src' => get_site_icon_url( 192 ), 'sizes' => '192x192', 'type' => 'image/png' ) ) : array(),
+			) );
+			exit;
+		}
 	}
 
 	/* Work photos are only shown to the mentee, their mentor and admins. */
@@ -555,6 +573,7 @@ final class Zingira_Canopy {
 	private static function app_page() {
 		$s    = self::settings();
 		$boot = array(
+			'app'    => home_url( '/' . self::BASE . '/' ),
 			'rest'   => esc_url_raw( rest_url( self::NS . '/' ) ),
 			'nonce'  => wp_create_nonce( 'wp_rest' ),
 			'logged' => is_user_logged_in(),
@@ -583,6 +602,8 @@ final class Zingira_Canopy {
 <meta property="og:title" content="My Canopy · Seedling to Canopy">
 <meta property="og:description" content="Zingira Pesa's youth mentorship programme.">
 <meta name="theme-color" content="#11303F">
+<link rel="manifest" href="<?php echo esc_url( home_url( '/' . self::BASE . '/app.webmanifest' ) ); ?>">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="My Canopy">
 <?php if ( get_site_icon_url() ) : ?><link rel="icon" href="<?php echo esc_url( get_site_icon_url( 32 ) ); ?>"><link rel="apple-touch-icon" href="<?php echo esc_url( get_site_icon_url( 180 ) ); ?>"><?php endif; ?>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,600&family=Manrope:wght@400;500;600;700;800&display=swap">
@@ -954,7 +975,7 @@ final class Zingira_Canopy {
 		$areas = zcan_areas();
 		$area  = sanitize_key( (string) $req['area'] );
 		if ( ! isset( $areas[ $area ] ) ) {
-			return new WP_Error( 'zcan_area', 'Please choose your practice area.', array( 'status' => 400 ) );
+			return new WP_Error( 'zcan_area', 'Choose what you would like to learn.', array( 'status' => 400 ) );
 		}
 		if ( get_user_meta( $uid, '_zcan_area', true ) && self::work_for( $uid, 1 ) && get_user_meta( $uid, '_zcan_area', true ) !== $area ) {
 			return new WP_Error( 'zcan_area', 'Your area is fixed once you have sent work. Ask your mentor if you need to change it.', array( 'status' => 400 ) );
@@ -964,7 +985,7 @@ final class Zingira_Canopy {
 			$c[ $k ] = sanitize_textarea_field( substr( (string) $req[ $k ], 0, 2000 ) );
 		}
 		if ( '' === $c['place'] ) {
-			return new WP_Error( 'zcan_place', 'Tell us the place where you will do your project.', array( 'status' => 400 ) );
+			return new WP_Error( 'zcan_place', 'Tell us where you live.', array( 'status' => 400 ) );
 		}
 		$c['area'] = $area;
 		$first     = ! get_user_meta( $uid, '_zcan_compass', true );
@@ -982,7 +1003,7 @@ final class Zingira_Canopy {
 		self::touch( $uid );
 		if ( $first ) {
 			$u = wp_get_current_user();
-			self::notify( 'Profile completed: ' . $u->display_name, $u->display_name . ' chose ' . $areas[ $area ]['name'] . ' and will work in ' . $c['place'] . ".\n\nSkills to grow: " . $c['growth'] . "\nHelp needed: " . $c['help'] . "\n\nSet their first session: " . home_url( '/' . self::BASE . '/#mentees' ), self::mentor_of( $uid ) );
+			self::notify( 'Profile completed: ' . $u->display_name, $u->display_name . ' chose ' . $areas[ $area ]['name'] . ' and will work in ' . $c['place'] . ".\n\nHopes to get: " . $c['growth'] . "\nMay find hard: " . $c['help'] . "\n\nSet their first session: " . home_url( '/' . self::BASE . '/#mentees' ), self::mentor_of( $uid ) );
 		}
 		return self::r_me();
 	}

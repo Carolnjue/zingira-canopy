@@ -21,6 +21,7 @@ function zcan_areas() {
 		'nca' => array(
 			'name'  => 'Natural Capital Accounting',
 			'color' => '#1B76BD',
+			'plain' => 'How to work out what the nature around you (rivers, trees, soil) is worth to people, so that leaders protect it.',
 			'intro' => 'Measure and value the natural assets a community depends on, from water and soils to forests and fisheries, in terms decision-makers can act on.',
 			'steps' => array(
 				1 => array(
@@ -43,6 +44,7 @@ function zcan_areas() {
 		'finance' => array(
 			'name'  => 'Climate Finance Advisory',
 			'color' => '#9A7420',
+			'plain' => 'How climate and nature projects are paid for, and how to find funding and ask for it.',
 			'intro' => 'Understand how climate and nature projects are costed, structured and financed, and how to connect them with funders.',
 			'steps' => array(
 				1 => array(
@@ -65,6 +67,7 @@ function zcan_areas() {
 		'markets' => array(
 			'name'  => 'Carbon & Biodiversity Markets',
 			'color' => '#2E9A4D',
+			'plain' => 'How trees and nature can earn money through carbon and nature credits, and how communities get a fair share.',
 			'intro' => 'Learn how forests, soils and biodiversity generate credits, and how projects share that income fairly with communities.',
 			'steps' => array(
 				1 => array(
@@ -87,6 +90,7 @@ function zcan_areas() {
 		'geo' => array(
 			'name'  => 'Geospatial Intelligence & MRV',
 			'color' => '#1E8BC6',
+			'plain' => 'How to make maps and use satellite images to see how land is changing.',
 			'intro' => 'Use mapping, satellite imagery and field data to track land change, and verify results on the ground.',
 			'steps' => array(
 				1 => array(
@@ -109,6 +113,7 @@ function zcan_areas() {
 		'food' => array(
 			'name'  => 'Climate-Smart Food Systems',
 			'color' => '#A35F2C',
+			'plain' => 'How farmers can keep growing through droughts and floods, and earn more from what they grow.',
 			'intro' => 'Support farming that withstands drought and floods, and link it to stronger incomes and markets.',
 			'steps' => array(
 				1 => array(
@@ -131,6 +136,7 @@ function zcan_areas() {
 		'policy' => array(
 			'name'  => 'Policy, ESG & Safeguards',
 			'color' => '#11303F',
+			'plain' => 'The rules that protect people and nature, and how to check that projects follow them.',
 			'intro' => 'Understand the laws and standards that protect people and nature, and how projects and companies are held to account.',
 			'steps' => array(
 				1 => array(
