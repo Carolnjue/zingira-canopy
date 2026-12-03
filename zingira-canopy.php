@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Zingira Canopy
  * Description:       Seedling to Canopy mentorship platform: applications, one-click acceptance, personal welcome links, mentee profiles, six 90-day pathways, mentor assignment and review, sessions, certificates and sponsor reporting. Works alongside Pentarch Live Edit.
- * Version:           1.3.1
+ * Version:           1.4.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Pentarch Systems Solutions for Zingira Pesa
@@ -18,7 +18,7 @@ require_once __DIR__ . '/includes/admin.php';
 
 final class Zingira_Canopy {
 
-	const VERSION = '1.3.1';
+	const VERSION = '1.4.0';
 	const NS      = 'canopy/v1';
 	const WORK    = 'canopy_work';
 	const COHORT  = 'canopy_cohort';
@@ -225,6 +225,25 @@ final class Zingira_Canopy {
 		return is_array( $f ) ? $f : array();
 	}
 
+	/* A mentor's areas, from "A; B; C" (application) or an array of keys (My Canopy). */
+	public static function area_keys( $v ) {
+		$all  = zcan_areas();
+		$list = is_array( $v ) ? $v : preg_split( '/\s*;\s*/', (string) $v );
+		$out  = array();
+		foreach ( $list as $x ) {
+			$k = isset( $all[ $x ] ) ? $x : self::area_key( $x );
+			if ( $k && ! in_array( $k, $out, true ) ) {
+				$out[] = $k;
+			}
+		}
+		return $out;
+	}
+
+	public static function mentor_areas( $uid ) {
+		$a = get_user_meta( $uid, '_zcan_areas', true );
+		return is_array( $a ) ? array_values( $a ) : array();
+	}
+
 	public static function area_key( $name ) {
 		foreach ( zcan_areas() as $k => $a ) {
 			if ( 0 === strcasecmp( html_entity_decode( $a['name'] ), html_entity_decode( (string) $name ) ) ) {
@@ -419,6 +438,10 @@ final class Zingira_Canopy {
 		} else {
 			if ( ! get_user_meta( $uid, '_zcan_capacity', true ) ) {
 				update_user_meta( $uid, '_zcan_capacity', 3 );
+			}
+			$keys = self::area_keys( isset( $f['Area'] ) ? $f['Area'] : '' );
+			if ( $keys ) {
+				update_user_meta( $uid, '_zcan_areas', $keys );
 			}
 			delete_user_meta( $uid, '_zcan_off' );
 		}
@@ -966,6 +989,7 @@ final class Zingira_Canopy {
 			$out['capacity'] = (int) get_user_meta( $uid, '_zcan_capacity', true );
 			$out['paused']   = (bool) get_user_meta( $uid, '_zcan_paused', true );
 			$out['meet']     = (string) get_user_meta( $uid, '_zcan_meet_default', true );
+			$out['myAreas']  = self::mentor_areas( $uid );
 		}
 		return $out;
 	}
@@ -1290,6 +1314,9 @@ final class Zingira_Canopy {
 		}
 		if ( null !== $req['meet'] ) {
 			update_user_meta( $uid, '_zcan_meet_default', esc_url_raw( (string) $req['meet'] ) );
+		}
+		if ( null !== $req['areas'] ) {
+			update_user_meta( $uid, '_zcan_areas', self::area_keys( (array) $req['areas'] ) );
 		}
 		if ( null !== $req['paused'] ) {
 			if ( $req['paused'] ) {

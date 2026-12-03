@@ -441,6 +441,7 @@
 			html += '<section class="zc-card zc-tips"><h3>Mentor guide</h3><ol>' + GUIDE.map(function (g) { return '<li>' + esc(g) + '</li>'; }).join('') + '</ol></section>';
 			html += '<section class="zc-card"><h3>My availability</h3><form id="zc-ms" novalidate><div class="zc-r2"><label>Mentees I can take<input name="capacity" type="number" min="0" max="20" value="' + esc(me.capacity || 0) + '"></label>' +
 				'<label>My usual Google Meet link<input name="meet" type="url" value="' + esc(me.meet || '') + '" placeholder="https://meet.google.com/…"></label></div>' +
+				'<p class="zc-q">Areas I mentor in</p><div class="zc-chips sm" data-chips="myareas">' + Object.keys(me.areas).map(function (k) { return '<label><input type="checkbox" value="' + k + '"' + ((me.myAreas || []).indexOf(k) > -1 ? ' checked' : '') + '><span>' + esc(String(me.areas[k].name).replace(/&amp;/g, '&')) + '</span></label>'; }).join('') + '</div>' +
 				'<label class="zc-check"><input type="checkbox" name="paused"' + (me.paused ? ' checked' : '') + '> Pause new mentees for now</label><p class="zc-msg" role="status"></p><button class="zc-btn ghost" type="submit">Save</button></form></section>';
 			$('#zc-ml').innerHTML = (me.manager ? '' : handy()) + html; bindHandy();
 			$$('[data-jump]').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); view = 'review'; history.replaceState(null, '', '#review'); render(); }; });
@@ -450,7 +451,7 @@
 				e.preventDefault();
 				var b = $('button', ms);
 				busy(b, true, 'Saving…');
-				api('mentor', { body: { capacity: ms.elements.capacity.value, meet: ms.elements.meet.value.trim(), paused: ms.elements.paused.checked ? 1 : 0 } })
+				api('mentor', { body: { capacity: ms.elements.capacity.value, meet: ms.elements.meet.value.trim(), paused: ms.elements.paused.checked ? 1 : 0, areas: $$('[data-chips=myareas] input:checked', ms).map(function (i) { return i.value; }) } })
 					.then(function (r) { me = r; busy(b, false, 'Save'); msg($('.zc-msg', ms), 'Saved.', true); })
 					.catch(function (err) { busy(b, false, 'Save'); msg($('.zc-msg', ms), err.message); });
 			};
@@ -565,6 +566,7 @@
 	}
 	function vals(card) {
 		var d = {};
+		$$('[data-chips=areas]', card).forEach(function (c) { d.areas = $$('input:checked', c).map(function (i) { return i.value; }).join(','); });
 		$$('[data-f]', card).forEach(function (x) {
 			var k = x.getAttribute('data-f');
 			d[k] = x.type === 'checkbox' ? (x.checked ? 1 : '') : (x.type === 'datetime-local' ? (x.value ? Math.round(new Date(x.value).getTime() / 1000) : 0) : x.value.trim());
@@ -582,11 +584,12 @@
 		});
 		$$('[data-gate]', scope).forEach(function (c) { c.onchange = function () { var a = $('[data-op=accept]', c.closest('[data-card]')); if (a) { a.disabled = !c.checked; } }; });
 	}
-	function mentorSelect(M, selected, attrs) {
-		return '<select data-f="mentor"' + (attrs || '') + '>' + M.mentors.map(function (x) {
-			var full = !x.lead && (x.paused || (x.cap && x.load >= x.cap));
-			return '<option value="' + x.id + '"' + (x.id === selected ? ' selected' : '') + (full && x.id !== selected ? ' disabled' : '') + '>' + esc(x.name) + ' (' + x.load + (x.cap && !x.lead ? '/' + x.cap : '') + (x.paused ? ', paused' : '') + ')</option>';
-		}).join('') + '</select>';
+	function mentorSelect(M, selected, attrs, area) {
+		var list = M.mentors.slice().sort(function (a, b) { return (area && b.areas.indexOf(area) > -1 ? 1 : 0) - (area && a.areas.indexOf(area) > -1 ? 1 : 0); });
+		return '<select data-f="mentor"' + (attrs || '') + '>' + list.map(function (x) {
+			var full = !x.lead && (x.paused || (x.cap && x.load >= x.cap)), match = area && x.areas.indexOf(area) > -1;
+			return '<option value="' + x.id + '"' + (x.id === selected ? ' selected' : '') + (full && x.id !== selected ? ' disabled' : '') + '>' + (match ? '★ ' : '') + esc(x.name) + ' (' + x.load + (x.cap && !x.lead ? '/' + x.cap : '') + (x.paused ? ', paused' : '') + ')</option>';
+		}).join('') + '</select>' + (area ? '<small class="zc-fine" style="text-align:left;display:block">★ mentors in ' + esc(M.areaNames[area] || '') + '</small>' : '');
 	}
 	function leadId(M) { var l = M.mentors.filter(function (x) { return x.lead; })[0]; return l ? l.id : 0; }
 
@@ -624,7 +627,7 @@
 		} else if (a.dup) {
 			act2 = '<span class="zc-muted">Same number as a newer application.</span><button class="zc-btn ghost sm" data-op="notnow_quiet">Archive</button>';
 		} else {
-			act2 = (a.type === 'mentee' ? '<label class="zc-full">Mentor' + mentorSelect(M, leadId(M)) + '</label>' : '') +
+			act2 = (a.type === 'mentee' ? '<label class="zc-full">Mentor' + mentorSelect(M, leadId(M), '', a.akey) + '</label>' : '') +
 				(a.minor ? '<label class="zc-check zc-full"><input type="checkbox" data-f="consent" data-gate="1"> Guardian consent confirmed' + (a.guardian ? ' (' + esc(a.guardian) + ')' : '') + '</label>' : '') +
 				'<button class="zc-btn ghost sm" data-op="notnow" data-wa>Not now</button><button class="zc-btn sm" data-op="accept" data-wa' + (a.minor ? ' disabled' : '') + '>Accept &amp; send</button>';
 		}
@@ -646,7 +649,7 @@
 			if (peopleShow === 'mentees') {
 				html = M.mentees.length ? M.mentees.map(function (c) { return pmCard(M, c); }).join('') + '<p class="zc-fine">Session times are in your own time zone; mentees see them in theirs.</p>' : '<div class="zc-card zc-empty"><h3>No mentees yet</h3><p>Accept an application on the Dashboard to add one.</p></div>';
 			} else {
-				html = '<div id="mentors"></div>' + M.mentors.map(prCard).join('') +
+				html = '<div id="mentors"></div>' + M.mentors.map(function (x) { return prCard(x, M); }).join('') +
 					'<section class="zc-card" data-card id="addmgr"><h3>Add a programme manager</h3><p class="zc-muted">Managers can do everything on these screens, without a website login. They also mentor.</p>' +
 					'<div class="zc-r2"><label>Full name<input data-f="name" autocomplete="off"></label><label>WhatsApp number<input data-f="phone" type="tel" placeholder="+254 7…"></label></div>' +
 					'<label>Email <small>(optional)</small><input data-f="email" type="email"></label>' +
@@ -676,13 +679,14 @@
 			'<button class="zc-btn ghost sm danger" data-op="delete" data-confirm="Permanently delete ' + esc(c.name) + ' and all their work? This cannot be undone.">Delete</button></div></article>';
 	}
 
-	function prCard(x) {
+	function prCard(x, M) {
 		var acts = '';
 		if (x.lead) {
 			acts = '<span class="zc-muted">Mentees without another mentor are theirs. Change the lead mentor in Settings.</span>';
 		} else {
 			acts = '<button class="zc-btn ghost sm" data-op="capacity">Save capacity</button><button class="zc-btn ghost sm" data-op="pause">' + (x.paused ? 'Resume' : 'Pause') + '</button>';
 		}
+		acts += '<button class="zc-btn ghost sm" data-op="mentor_areas">Save areas</button>';
 		if (!x.admin) {
 			acts += '<button class="zc-btn ghost sm" data-op="mresend" data-wa>' + (x.active ? 'New login link' : 'Resend welcome link') + '</button>';
 			if (!x.self) { acts += '<button class="zc-btn ghost sm" data-op="toggle_manager">' + (x.manager ? 'Remove manager access' : 'Make manager') + '</button>'; }
@@ -691,6 +695,7 @@
 		return '<article class="zc-card zc-mm" id="pr' + x.id + '" data-card data-id="' + x.id + '"><div class="zc-mrow"><div class="zc-av">' + esc(x.name.charAt(0)) + '</div><div><b>' + esc(x.name) + '</b>' +
 			(x.lead ? ' <span class="zc-badge done">Lead mentor</span>' : '') + (x.manager ? ' <span class="zc-badge wait">Manager</span>' : '') + (x.paused ? ' <span class="zc-badge">Paused</span>' : (!x.active ? ' <span class="zc-badge open">Link not opened</span>' : '')) +
 			'<small>' + esc(x.org || '') + (x.phone ? (x.org ? ' · ' : '') + '+' + esc(x.phone) : '') + '</small></div>' + (x.phone ? '<a class="zc-btn sm wa" href="' + personWa(x.phone) + '" target="_blank" rel="noopener">WhatsApp</a>' : '') + '</div>' +
+			'<div class="zc-chips sm" data-chips="areas">' + Object.keys(M.areaNames).map(function (k) { return '<label><input type="checkbox" value="' + k + '"' + (x.areas.indexOf(k) > -1 ? ' checked' : '') + '><span>' + esc(M.areaNames[k]) + '</span></label>'; }).join('') + '</div>' +
 			'<p class="zc-mmeta"><span><b>' + x.load + '</b> mentee' + (x.load === 1 ? '' : 's') + '</span>' + (x.lead ? '' : '<label class="zc-inl">Can take <input type="number" min="0" max="20" data-f="capacity" value="' + x.cap + '"></label>') + '</p>' +
 			'<p class="zc-msg" role="status"></p><div class="zc-row zc-acts">' + acts + '</div></article>';
 	}

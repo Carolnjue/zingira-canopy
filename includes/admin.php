@@ -143,6 +143,7 @@ final class Zingira_Canopy_Admin {
 				'dup'      => (bool) $a['dup'],
 				'date'     => (int) $a['date'],
 				'f'        => $f,
+				'akey'     => Zingira_Canopy::area_key( $g( 'Area' ) ),
 			);
 		}
 		$mentors = array();
@@ -164,6 +165,7 @@ final class Zingira_Canopy_Admin {
 				'manager' => user_can( $m, 'canopy_manage' ) || user_can( $m, 'edit_posts' ),
 				'admin'   => user_can( $m, 'edit_posts' ),
 				'self'    => $m === $me,
+				'areas'   => Zingira_Canopy::mentor_areas( $m ),
 			);
 		}
 		$mentees = array();
@@ -180,7 +182,11 @@ final class Zingira_Canopy_Admin {
 		foreach ( self::needs_action() as $t ) {
 			$todo[] = array( 'k' => $t[0], 't' => html_entity_decode( wp_strip_all_tags( $t[1] ) ), 'a' => $t[2] );
 		}
-		return array( 'apps' => $apps, 'mentors' => $mentors, 'mentees' => $mentees, 'todo' => $todo, 'stages' => wp_list_pluck( zcan_stages(), 'name' ) );
+		$names = array();
+		foreach ( zcan_areas() as $k => $a ) {
+			$names[ $k ] = html_entity_decode( $a['name'] );
+		}
+		return array( 'apps' => $apps, 'mentors' => $mentors, 'mentees' => $mentees, 'todo' => $todo, 'stages' => wp_list_pluck( zcan_stages(), 'name' ), 'areaNames' => $names );
 	}
 
 	public static function settings_data() {
@@ -745,6 +751,12 @@ final class Zingira_Canopy_Admin {
 				update_post_meta( $id, '_zcan_code', $code );
 				update_post_meta( $id, '_zcan_start', $start );
 				return array( 'reload' => true, 'message' => 'Cohort saved.' );
+			case 'mentor_areas':
+				if ( ! Zingira_Canopy::is_mentor( $id ) ) {
+					break;
+				}
+				update_user_meta( $id, '_zcan_areas', Zingira_Canopy::area_keys( array_filter( explode( ',', $p( 'areas' ) ) ) ) );
+				return array( 'reload' => true, 'message' => 'Areas saved.' );
 		}
 		return new WP_Error( 'zcan', 'That action could not be completed.' );
 	}
