@@ -623,7 +623,7 @@
 		if (a.status === 'accepted') {
 			act2 = '<span class="zc-badge done">Accepted</span>';
 		} else if (a.status === 'notnow') {
-			act2 = '<span class="zc-badge">Not now</span><button class="zc-btn ghost sm" data-op="reopen">Undo</button>';
+			act2 = '<span class="zc-badge">Not now</span><button class="zc-btn ghost sm" data-op="reopen">Undo</button><button class="zc-btn ghost sm danger" data-op="delete_app" data-confirm="Delete this application permanently?">Delete</button>';
 		} else if (a.dup) {
 			act2 = '<span class="zc-muted">Same number as a newer application.</span><button class="zc-btn ghost sm" data-op="notnow_quiet">Archive</button>';
 		} else {

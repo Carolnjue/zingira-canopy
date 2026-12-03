@@ -757,6 +757,12 @@ final class Zingira_Canopy_Admin {
 				}
 				update_user_meta( $id, '_zcan_areas', Zingira_Canopy::area_keys( array_filter( explode( ',', $p( 'areas' ) ) ) ) );
 				return array( 'reload' => true, 'message' => 'Areas saved.' );
+			case 'delete_app':
+				if ( 'ple_entry' !== get_post_type( $id ) || 'notnow' !== get_post_meta( $id, '_zcan_app', true ) && (int) get_post_meta( $id, '_zcan_uid', true ) && get_userdata( (int) get_post_meta( $id, '_zcan_uid', true ) ) ) {
+					return new WP_Error( 'zcan', 'Only applications marked Not now, or whose account no longer exists, can be deleted.' );
+				}
+				wp_delete_post( $id, true );
+				return array( 'reload' => true, 'message' => 'Application deleted.' );
 		}
 		return new WP_Error( 'zcan', 'That action could not be completed.' );
 	}
