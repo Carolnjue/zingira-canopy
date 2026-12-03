@@ -146,7 +146,7 @@
 			} else if (!d.id || !d.password) { return msg(m, 'Please enter your number and password.'); }
 			busy(b, true, label); msg(m, '');
 			api(f.id === 'zc-join' ? 'join' : 'login', { body: d })
-				.then(function () { location.href = location.pathname + location.hash; })
+				.then(function () { location.href = /\/join\//.test(location.pathname) ? (C.app || '/canopy/') : location.pathname + location.hash; })
 				.catch(function (err) { busy(b, false, label); msg(m, err.message); });
 		};
 	}
