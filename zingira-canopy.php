@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Zingira Canopy
  * Description:       Seedling to Canopy mentorship platform: applications, one-click acceptance, personal welcome links, mentee profiles, six 90-day pathways, mentor assignment and review, sessions, events and attendance, partners and supporters, certificates and sponsor reporting. Works alongside Pentarch Live Edit.
- * Version:           1.6.2
+ * Version:           1.6.3
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Pentarch Systems Solutions for Zingira Pesa
@@ -19,7 +19,7 @@ require_once __DIR__ . '/includes/extras.php';
 
 final class Zingira_Canopy {
 
-	const VERSION = '1.6.2';
+	const VERSION = '1.6.3';
 	const NS      = 'canopy/v1';
 	const WORK    = 'canopy_work';
 	const COHORT  = 'canopy_cohort';
@@ -687,6 +687,19 @@ final class Zingira_Canopy {
 		$cohort = $cid ? get_the_title( $cid ) : '';
 		$done   = (int) get_user_meta( $u->ID, '_zcan_cert_at', true );
 		$start  = (int) get_user_meta( $u->ID, '_zcan_joined', true );
+		$issued = $done ? $done : time();
+		$url    = home_url( '/' . self::BASE . '/certificate/' . $key . '/' );
+		$own    = get_current_user_id() === (int) $u->ID;
+		/* LinkedIn's "Add licence or certification" form, pre-filled for the holder. */
+		$li     = add_query_arg( array_map( 'rawurlencode', array(
+			'startTask'        => 'CERTIFICATION_NAME',
+			'name'             => 'Seedling to Canopy · 90-day youth mentorship' . ( $aname ? ' (' . html_entity_decode( $aname ) . ')' : '' ),
+			'organizationName' => 'Zingira Pesa',
+			'issueYear'        => wp_date( 'Y', $issued ),
+			'issueMonth'       => wp_date( 'n', $issued ),
+			'certUrl'          => $url,
+			'certId'           => strtoupper( $key ),
+		) ), 'https://www.linkedin.com/profile/add' );
 		?><!doctype html>
 <html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Certificate · <?php echo esc_html( $u->display_name ); ?></title>
@@ -700,8 +713,9 @@ final class Zingira_Canopy {
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,600&family=Manrope:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="<?php echo esc_url( self::url( 'cert.css' ) ); ?>">
 </head><body>
-<div class="bar"><a href="<?php echo esc_url( home_url( '/' . self::BASE . '/' ) ); ?>">&larr; My Canopy</a><button onclick="window.print()">Download or print</button></div>
-<div class="sheet" tabindex="0" role="region" aria-label="Certificate"><div class="c">
+<div class="bar"><a href="<?php echo esc_url( home_url( '/' . self::BASE . '/' ) ); ?>">&larr; My Canopy</a><span class="acts"><?php if ( $own ) : ?><a class="li" href="<?php echo esc_url( $li ); ?>" target="_blank" rel="noopener">Add to LinkedIn</a><?php endif; ?><button onclick="window.print()">Download or print</button></span></div>
+<p class="ver"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.4 2.1 3.2-.3.9 3.1 2.8 1.6-1.1 3 1.1 3-2.8 1.6-.9 3.1-3.2-.3L12 22l-2.4-2.1-3.2.3-.9-3.1-2.8-1.6 1.1-3-1.1-3 2.8-1.6.9-3.1 3.2.3z" fill="#1B6A35"/><path d="M8 12.2l2.7 2.7L16.2 9.4" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b>Verified certificate.</b> Issued by Zingira Pesa to <?php echo esc_html( $u->display_name ); ?> on <?php echo esc_html( wp_date( 'j F Y', $issued ) ); ?><?php echo $aname ? ' for the ' . esc_html( html_entity_decode( $aname ) ) . ' pathway' : ''; ?>. Certificate ID <?php echo esc_html( strtoupper( $key ) ); ?>.</span></p>
+<div class="sheet" tabindex="0" role="region" aria-label="Certificate"><div class="fit"><div class="c">
 	<div class="side"><div class="s"><b>From Seedling<br><em>to Canopy</em></b><div class="stg">Seedling · Sapling · Canopy</div></div></div>
 	<div class="frame"></div>
 	<div class="main">
@@ -717,7 +731,11 @@ final class Zingira_Canopy {
 			<div class="meta"><?php echo esc_html( $cohort ); ?><br><?php echo $start ? esc_html( wp_date( 'j M Y', $start ) ) . ' – ' : ''; ?><?php echo esc_html( wp_date( 'j M Y', $done ? $done : time() ) ); ?><br>Verify: <?php echo esc_html( preg_replace( '#^https?://#', '', home_url( '/' . self::BASE . '/certificate/' . $key ) ) ); ?></div>
 		</div>
 	</div>
-</div></div>
+</div></div></div>
+<script>
+/* Fit the A4 sheet to small screens; printing always uses the full size. */
+(function(){var c=document.querySelector('.c'),w=document.querySelector('.fit');function f(){c.style.transform='';var s=Math.min(1,w.clientWidth/c.offsetWidth);c.style.transform=s<1?'scale('+s+')':'';w.style.height=s<1?Math.ceil(c.offsetHeight*s)+'px':'';}f();addEventListener('resize',f);addEventListener('beforeprint',function(){c.style.transform='';w.style.height='';});addEventListener('afterprint',f);})();
+</script>
 </body></html>
 		<?php
 	}
@@ -857,6 +875,8 @@ final class Zingira_Canopy {
 		if ( ! $user || ! wp_check_password( $pass, $user->user_pass, $user->ID ) || get_user_meta( $user->ID, '_zcan_off', true ) ) {
 			return new WP_Error( 'zcan_login', 'That number or password is not right.', array( 'status' => 403 ) );
 		}
+		/* Logging in with a password proves they have one: stop offering the choose-a-password screen. */
+		delete_user_meta( $user->ID, '_zcan_needpass' );
 		wp_set_current_user( $user->ID );
 		wp_set_auth_cookie( $user->ID, true, is_ssl() );
 		do_action( 'wp_login', $user->user_login, $user );

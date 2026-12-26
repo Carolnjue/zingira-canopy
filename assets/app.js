@@ -192,11 +192,11 @@
 	/* ---------------- Choose a password ---------------- */
 
 	function setPassword() {
-		shell('<div class="zc-card zc-auth"><span class="zc-eyebrow">Step 1 of 2</span><h2 class="zc-h2">Hello, <em>' + esc(me.first) + '</em>. Choose a password</h2>' +
+		shell('<div class="zc-card zc-auth"><span class="zc-eyebrow">' + (me.area || me.reviewer ? 'Your account' : 'Step 1 of 2') + '</span><h2 class="zc-h2">Hello, <em>' + esc(me.first) + '</em>. Choose a password</h2>' +
 			'<p class="zc-lead">You stay signed in on this phone. A password lets you also log in on another phone with your WhatsApp number.</p><form id="zc-pw" novalidate>' +
 			'<label>New password<input name="password" type="password" required autocomplete="new-password" minlength="8" placeholder="At least 8 characters"></label>' +
 			'<label class="zc-check"><input type="checkbox" id="zc-show"> Show password</label>' +
-			'<p class="zc-msg" role="status"></p><button class="zc-btn" type="submit">Save and continue</button><button class="zc-btn ghost sm" type="button" id="zc-skip">Skip for now, keep me signed in</button></form></div>');
+			'<p class="zc-msg" role="status"></p><button class="zc-btn" type="submit">Save and continue</button><button class="zc-btn ghost sm" type="button" id="zc-skip">' + (me.area || me.reviewer ? 'Not now' : 'Skip for now, keep me signed in') + '</button></form></div>');
 		var f = $('#zc-pw');
 		$('#zc-skip').onclick = function () { try { localStorage.setItem('zc_skip_pw', String(Date.now())); } catch (x) {} me.needpass = false; render(); };
 		$('#zc-show').onchange = function () { f.elements.password.type = this.checked ? 'text' : 'password'; };
@@ -290,13 +290,14 @@
 		if (standalone() || store('handy')) { return ''; }
 		var addr = String(C.app || '').replace(/^https?:\/\//, '').replace(/\/$/, '');
 		return '<section class="zc-card zc-handy" id="zc-handy"><button class="zc-x" id="zc-hx" aria-label="Close">×</button><h3>Keep My Canopy handy</h3>' +
-			'<p>Come back any time at <b>' + esc(addr) + '</b> and log in with your WhatsApp number and password.</p>' +
+			(me && me.needpass ? '<p>You stay signed in on this phone. To use My Canopy on another phone, <button class="zc-link inl" id="zc-setpw">choose a password</button>, then log in at <b>' + esc(addr) + '</b> with your WhatsApp number.</p>' : '<p>Come back any time at <b>' + esc(addr) + '</b> and log in with your WhatsApp number and password.</p>') +
 			'<div class="zc-row zc-acts"><button class="zc-btn sm" id="zc-inst">Add to my home screen</button>' +
 			'<a class="zc-btn ghost sm" href="https://wa.me/?text=' + encodeURIComponent('My Canopy (Seedling to Canopy): ' + C.app) + '" target="_blank" rel="noopener">Save the link in WhatsApp</a></div>' +
 			'<p class="zc-fine zc-ih" hidden></p></section>';
 	}
 	function bindHandy() {
-		var x = $('#zc-hx'), b = $('#zc-inst');
+		var x = $('#zc-hx'), b = $('#zc-inst'), pw = $('#zc-setpw');
+		if (pw) { pw.onclick = function () { setPassword(); }; }
 		if (x) { x.onclick = function () { store('handy', 1); $('#zc-handy').remove(); }; }
 		if (b) {
 			b.onclick = function () {
@@ -746,12 +747,12 @@
 	}
 
 	function report() {
-		shell(head('Programme', 'Programme <em>report</em>', 'Live figures for sponsors and partners.') + loading('zc-rp'), { wide: true });
+		shell(head('Programme', 'Programme <em>report</em>', 'Live figures for sponsors and partners, as of ' + new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) + '.') + loading('zc-rp'), { wide: true });
 		var my = ++seq;
 		api('manage/report').then(function (R) {
 			if (my !== seq) { return; }
 			var keys = Object.keys(R.funnel), max = Math.max.apply(null, keys.map(function (k) { return R.funnel[k]; }).concat([1]));
-			var html = '<section class="zc-card"><div class="zc-step-h"><h3>Mentee progress</h3><button class="zc-btn sm" id="zc-csv">Download CSV</button></div>' +
+			var html = '<section class="zc-card"><div class="zc-step-h"><h3>Mentee progress</h3><span class="zc-row zc-noprint"><button class="zc-btn ghost sm" id="zc-print">Print or save as PDF</button><button class="zc-btn sm" id="zc-csv">Download CSV</button></span></div>' +
 				keys.map(function (k) { var v = R.funnel[k]; return '<div class="zc-bar"><span>' + esc(k) + '</span><div><i style="width:' + Math.max(1, Math.round(v / max * 100)) + '%"></i><b>' + v + '</b></div></div>'; }).join('') + '</section>';
 			html += '<div class="zc-grid2">' + Object.keys(R.by).map(function (dim) {
 				var vals = R.by[dim], ks = Object.keys(vals);
@@ -760,6 +761,7 @@
 				html += '<section class="zc-card"><h3>Events</h3>' + (R.events && R.events.length ? '<table class="zc-tbl"><thead><tr><th>Event</th><th>Date</th><th>Registered</th><th>Attended</th></tr></thead><tbody>' + R.events.map(function (e) { return '<tr><td>' + esc(e.title) + '<br><small class="zc-muted">' + esc(e.kind + ' · ' + e.format) + '</small></td><td>' + esc(e.when) + '</td><td>' + e.registered + '</td><td>' + e.attended + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="zc-muted">Attendance appears here once events have taken place and been marked.</p>') + '</section>';
 				html += '<p class="zc-fine">Baseline and end-of-programme answers (confidence, income activity, community project) and events attended per mentee are in the CSV.</p>';
 			$('#zc-rp').innerHTML = html;
+			$('#zc-print').onclick = function () { window.print(); };
 			$('#zc-csv').onclick = function () {
 				var q = function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
 				var csv = [R.head].concat(R.rows).map(function (r) { return r.map(q).join(','); }).join('\r\n');

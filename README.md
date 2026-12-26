@@ -3,7 +3,7 @@
 WordPress plugin for Seedling to Canopy, Zingira Pesa's youth mentorship programme (My Canopy at zingirapesa.com/canopy/).
 
 - Plugin source: this folder
-- Installable zip: `dist/zingira-canopy.zip` (version 1.6.2)
+- Installable zip: `dist/zingira-canopy.zip` (version 1.6.3)
 
 ## 1.6.0
 
@@ -22,3 +22,9 @@ WordPress plugin for Seedling to Canopy, Zingira Pesa's youth mentorship program
 
 - Accessibility pass: buttons, WhatsApp buttons, status badges, gold heading words on light cards, locked steps and the certificate seal now meet WCAG AA contrast; every tap target in My Canopy is at least 34 px (header logo, log out, close buttons, folding sections, chips, tick boxes, inline action links); the certificate sheet can be scrolled with the keyboard.
 - Copy: "cohort code" is used throughout (was "group code" and "join code" in places); the report heading reads "Mentee progress"; the certificate names the programme as "Seedling to Canopy".
+
+## 1.6.3
+
+- Certificates: the page now fits the whole A4 certificate on a phone screen (it still prints at full A4 size on one page). A "Verified certificate" line gives the holder's name, issue date, pathway and certificate ID, for employers and sponsors who open the link. The holder also gets an "Add to LinkedIn" button that pre-fills LinkedIn's certification form.
+- Sign-in: logging in with a password stops the choose-a-password screen from appearing again. Members who signed in only through their personal link see "choose a password" in the "Keep My Canopy handy" card, instead of being told to use a password they do not have. When the password screen is opened later, it no longer says "Step 1 of 2".
+- Report: a "Print or save as PDF" button with a clean print layout (no navigation or buttons), and the date of the figures under the heading.

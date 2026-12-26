@@ -418,3 +418,13 @@ details>summary{min-height:38px;display:flex;align-items:center}
 .zc-todo li a,.zc-fine a{display:inline-block;padding:8px 0}
 .zc-hl{scroll-margin-top:80px}
 .zc-step.locked{opacity:1;background:#F6F7F4;box-shadow:none}.zc-step.locked h3{color:var(--ink2)}
+/* v1.6.3 */
+.zc-link.inl{display:inline;min-height:0;padding:0;font-size:inherit;color:var(--water);font-weight:700}
+.zc-step-h .zc-noprint{flex:0 0 auto;gap:8px;flex-wrap:wrap}
+@media print{
+	.zc-top,.zc-tabs,.zc-navm,.zc-foot,.zc-pstrip,.zc-noprint,#zc-pstrip,.zc-toast{display:none!important}
+	body{background:#fff}
+	.zc-main,.zc-main.wide{max-width:none;padding:0}
+	.zc-card,.zc-head{box-shadow:none;break-inside:avoid}
+	.zc-grid2{grid-template-columns:1fr 1fr}
+}
