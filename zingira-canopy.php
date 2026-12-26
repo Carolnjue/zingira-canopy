@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Zingira Canopy
  * Description:       Seedling to Canopy mentorship platform: applications, one-click acceptance, personal welcome links, mentee profiles, six 90-day pathways, mentor assignment and review, sessions, certificates and sponsor reporting. Works alongside Pentarch Live Edit.
- * Version:           1.4.4
+ * Version:           1.5.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Pentarch Systems Solutions for Zingira Pesa
@@ -18,12 +18,12 @@ require_once __DIR__ . '/includes/admin.php';
 
 final class Zingira_Canopy {
 
-	const VERSION = '1.4.4';
+	const VERSION = '1.5.0';
 	const NS      = 'canopy/v1';
 	const WORK    = 'canopy_work';
 	const COHORT  = 'canopy_cohort';
 	const BASE    = 'canopy';
-	const TOKEN_DAYS = 14;
+	const TOKEN_DAYS = 60;
 
 	public static $file;
 
@@ -32,6 +32,7 @@ final class Zingira_Canopy {
 		add_action( 'init', array( __CLASS__, 'register' ) );
 		add_action( 'init', array( __CLASS__, 'rewrites' ) );
 		add_filter( 'query_vars', array( __CLASS__, 'query_vars' ) );
+		add_action( 'template_redirect', array( __CLASS__, 'keep_signed_in' ), 1 );
 		add_action( 'template_redirect', array( __CLASS__, 'route' ) );
 		add_action( 'rest_api_init', array( __CLASS__, 'rest' ) );
 		add_filter( 'show_admin_bar', array( __CLASS__, 'admin_bar' ) );
@@ -75,6 +76,14 @@ final class Zingira_Canopy {
 	public static function register() {
 		if ( get_option( 'zcan_roles' ) !== self::VERSION ) {
 			self::roles();
+		}
+		/* 1.5.0: personal links sent earlier get the longer life too. */
+		if ( get_option( 'zcan_links_v' ) !== self::VERSION ) {
+			foreach ( get_users( array( 'meta_key' => '_zcan_tok', 'fields' => 'ID' ) ) as $id ) {
+				$exp = (int) get_user_meta( $id, '_zcan_tok_exp', true );
+				update_user_meta( $id, '_zcan_tok_exp', max( $exp, time() + self::TOKEN_DAYS * DAY_IN_SECONDS ) );
+			}
+			update_option( 'zcan_links_v', self::VERSION, false );
 		}
 		$common = array(
 			'public'          => false,
@@ -469,9 +478,9 @@ final class Zingira_Canopy {
 			return 'Hello ' . $name . ",\n\nYou now have access to manage *Seedling to Canopy* from My Canopy: applications, mentees, mentors, reports and settings.\n\n*To get started (2 minutes):*\n1. Open your personal link: " . $link . "\n2. Choose a password\n3. After that, log in any time at " . $home . " with your WhatsApp number and password\n\nThe link works until you choose your password (up to " . self::TOKEN_DAYS . " days).\n\nZingira Pesa";
 		}
 		if ( $mentor ) {
-			return 'Hello ' . $name . ",\n\nThank you for joining *Seedling to Canopy* as a mentor.\n\n*Your next step (2 minutes):*\n1. Open your personal link: " . $link . "\n2. Choose a password\n3. Meet your mentees on your My Canopy page\n\nThe link works until you choose your password (up to " . self::TOKEN_DAYS . " days). After that, log in any time at " . $home . " with your WhatsApp number and password.\n\n" . $s['sender'] . "\nZingira Pesa";
+			return 'Hello ' . $name . ",\n\nThank you for joining *Seedling to Canopy* as a mentor.\n\n*Your next step (2 minutes):*\n1. Open your personal link: " . $link . "\n2. Meet your mentees on your My Canopy page\n\nOpening the link signs you in, and you stay signed in on that phone. You can also choose a password to log in on another phone at " . $home . ".\n\n" . $s['sender'] . "\nZingira Pesa";
 		}
-		return 'Hello ' . $name . ",\n\nCongratulations! You have been accepted into *Seedling to Canopy*, Zingira Pesa's youth mentorship programme.\n\n*Your next step (5 minutes):*\n1. Open your personal link: " . $link . "\n2. Choose a password\n3. Tell us a little about yourself (no experience needed)\n\nThe link works until you choose your password (up to " . self::TOKEN_DAYS . " days). After that, log in any time at " . $home . " with your WhatsApp number and password.\n\nYour mentor will then confirm the time of your first 30-minute session.\n\n" . $s['sender'] . "\nZingira Pesa";
+		return 'Hello ' . $name . ",\n\nCongratulations! You have been accepted into *Seedling to Canopy*, Zingira Pesa's youth mentorship programme.\n\n*Your next step (5 minutes):*\n1. Open your personal link: " . $link . "\n2. Tell us a little about yourself (no experience needed)\n\nOpening the link signs you in, and you stay signed in on that phone. You can also choose a password to log in on another phone at " . $home . ".\n\nYour mentor will then confirm the time of your first 30-minute session.\n\n" . $s['sender'] . "\nZingira Pesa";
 	}
 
 	/* Issue a link, email it if possible, and return the WhatsApp message link. */
@@ -494,9 +503,26 @@ final class Zingira_Canopy {
 		return $user;
 	}
 
-	/* Members stay signed in for 30 days on their phone. */
+	/* Members and the programme team stay signed in on their phone for a year. */
 	public static function cookie_days( $len, $uid, $remember ) {
-		return ( $remember && ( self::is_mentee( $uid ) || self::is_mentor( $uid ) ) ) ? 30 * DAY_IN_SECONDS : $len;
+		return ( $remember && ( self::is_mentee( $uid ) || self::is_mentor( $uid ) || self::is_admin_user( $uid ) ) ) ? YEAR_IN_SECONDS : $len;
+	}
+
+	/* Each visit (at most once a week) renews the sign-in, so active members are never signed out. */
+	public static function keep_signed_in() {
+		if ( ! is_user_logged_in() || wp_doing_cron() ) {
+			return;
+		}
+		$uid = get_current_user_id();
+		if ( ! ( self::is_mentee( $uid ) || self::is_mentor( $uid ) ) ) {
+			return;
+		}
+		$last = (int) get_user_meta( $uid, '_zcan_renewed', true );
+		if ( $last > time() - WEEK_IN_SECONDS || headers_sent() ) {
+			return;
+		}
+		update_user_meta( $uid, '_zcan_renewed', time() );
+		wp_set_auth_cookie( $uid, true, is_ssl() );
 	}
 
 	public static function admin_bar( $show ) {

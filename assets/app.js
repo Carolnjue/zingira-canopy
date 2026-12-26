@@ -92,14 +92,17 @@
 	/* ---------------- Personal welcome link ---------------- */
 
 	function welcomeLink() {
-		shell('<section class="zc-hero"><span class="zc-eyebrow">Seedling · Sapling · Canopy</span><h1>Welcome' + (C.wn ? ', <em>' + esc(C.wn) + '</em>' : ' to <em>My Canopy</em>') + '</h1><p>' + (C.wn ? 'This is your personal link to My Canopy. If you are not ' + esc(C.wn) + ', please close this page.' : 'Your personal link is ready. Press the button to open your account.') + '</p></section>' +
-			'<div class="zc-card zc-auth"><p class="zc-msg" role="status"></p><button class="zc-btn" id="zc-go">' + (C.wn ? 'Continue as ' + esc(C.wn) : 'Continue') + '</button><p class="zc-fine">Next, you will choose a password. Until you do, this link keeps working on any phone. After that, log in with your WhatsApp number and password.</p></div>');
+		shell('<section class="zc-hero"><span class="zc-eyebrow">Seedling · Sapling · Canopy</span><h1>Welcome' + (C.wn ? ', <em>' + esc(C.wn) + '</em>' : ' to <em>My Canopy</em>') + '</h1><p>Opening your account…</p></section>' +
+			'<div class="zc-card zc-auth"><p class="zc-msg" role="status"></p><button class="zc-btn" id="zc-go" style="display:none">' + (C.wn ? 'Continue as ' + esc(C.wn) : 'Continue') + '</button><p class="zc-fine">You will stay signed in on this phone. ' + (C.wn ? 'If you are not ' + esc(C.wn) + ', please close this page.' : '') + '</p></div>');
 		var b = $('#zc-go'), bl = b.textContent;
-		b.onclick = function () {
+		function go() {
 			busy(b, true, 'Opening…');
 			api('welcome', { body: { w: C.w } }).then(function () { location.replace(String(C.home).replace(/\/$/, '') + '/canopy/'); })
 				.catch(function (err) { busy(b, false, bl); msg($('.zc-msg'), err.message); b.style.display = 'none'; C.w = ''; setTimeout(function () { login(err.message); }, 2600); });
-		};
+		}
+		b.onclick = go;
+		/* Link previews never run scripts, so opening the link signs the member in straight away. */
+		setTimeout(go, 300);
 	}
 
 	/* ---------------- Logged out ---------------- */
@@ -155,11 +158,12 @@
 
 	function setPassword() {
 		shell('<div class="zc-card zc-auth"><span class="zc-eyebrow">Step 1 of 2</span><h2 class="zc-h2">Hello, <em>' + esc(me.first) + '</em>. Choose a password</h2>' +
-			'<p class="zc-lead">Next time, log in with your WhatsApp number and this password.</p><form id="zc-pw" novalidate>' +
+			'<p class="zc-lead">You stay signed in on this phone. A password lets you also log in on another phone with your WhatsApp number.</p><form id="zc-pw" novalidate>' +
 			'<label>New password<input name="password" type="password" required autocomplete="new-password" minlength="8" placeholder="At least 8 characters"></label>' +
 			'<label class="zc-check"><input type="checkbox" id="zc-show"> Show password</label>' +
-			'<p class="zc-msg" role="status"></p><button class="zc-btn" type="submit">Save and continue</button></form></div>');
+			'<p class="zc-msg" role="status"></p><button class="zc-btn" type="submit">Save and continue</button><button class="zc-btn ghost sm" type="button" id="zc-skip">Skip for now, keep me signed in</button></form></div>');
 		var f = $('#zc-pw');
+		$('#zc-skip').onclick = function () { try { localStorage.setItem('zc_skip_pw', String(Date.now())); } catch (x) {} me.needpass = false; render(); };
 		$('#zc-show').onchange = function () { f.elements.password.type = this.checked ? 'text' : 'password'; };
 		f.onsubmit = function (e) {
 			e.preventDefault();
@@ -758,7 +762,7 @@
 
 	function render() {
 		if (!me) { return login(); }
-		if (me.needpass) { return setPassword(); }
+		if (me.needpass) { var sk = 0; try { sk = +localStorage.getItem('zc_skip_pw') || 0; } catch (x) {} if (Date.now() - sk > 14 * 864e5) { return setPassword(); } }
 		if (me.reviewer && (!me.mentee || view !== 'home')) {
 			if (view === 'home') { view = me.manager ? 'manage' : 'mentees'; }
 			if (me.manager) {
