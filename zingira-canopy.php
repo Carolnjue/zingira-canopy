@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Zingira Canopy
  * Description:       Seedling to Canopy mentorship platform: applications, one-click acceptance, personal welcome links, mentee profiles, six 90-day pathways, mentor assignment and review, sessions, events and attendance, partners and supporters, certificates and sponsor reporting. Works alongside Pentarch Live Edit.
- * Version:           1.6.0
+ * Version:           1.6.1
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Pentarch Systems Solutions for Zingira Pesa
@@ -19,7 +19,7 @@ require_once __DIR__ . '/includes/extras.php';
 
 final class Zingira_Canopy {
 
-	const VERSION = '1.6.0';
+	const VERSION = '1.6.1';
 	const NS      = 'canopy/v1';
 	const WORK    = 'canopy_work';
 	const COHORT  = 'canopy_cohort';

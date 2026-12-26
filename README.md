@@ -3,7 +3,7 @@
 WordPress plugin for Seedling to Canopy, Zingira Pesa's youth mentorship programme (My Canopy at zingirapesa.com/canopy/).
 
 - Plugin source: this folder
-- Installable zip: `dist/zingira-canopy.zip` (version 1.6.0)
+- Installable zip: `dist/zingira-canopy.zip` (version 1.6.1)
 
 ## 1.6.0
 
@@ -11,3 +11,9 @@ WordPress plugin for Seedling to Canopy, Zingira Pesa's youth mentorship program
 - **Events**: webinars, clinics, field days, demo days and external events; online, in person or both; time zone per event (members see their own local time); venue or join link; registration in My Canopy, on WhatsApp or by form link; places; audience (mentees, mentors, public); draft and cancelled states; a WhatsApp invitation to share. Members save a place; the join link is shown only to those coming. Managers mark attendance after the event. Public list: `[canopy_events]` (attributes `title`, `limit`, `empty`) or the "Canopy upcoming events" block.
 - **Report**: "Attended an event" in the mentee journey, an events table, and events attended per mentee in the CSV.
 - **My Canopy**: a section menu on phones (no sideways scrolling), mentees get an Events tab and a next-event line on their home page, session tools fold away on People and My mentees cards, and links such as `/canopy/#events` open the right screen.
+
+## 1.6.1
+
+- The public `[canopy_events]` and `[canopy_partners]` output is now a full page section that matches the zingirapesa.com rhythm: 1240px container, the same section padding at each breakpoint, a four-dot eyebrow and a left-aligned heading with a gold italic close, and the lead on the right. Two sections placed together share one band with a hairline between them.
+- New attributes on both: `eyebrow`, `intro`, and `empty` (a designed empty state with a single action). Put `|` in `title` to choose where the gold part starts.
+- Events show as two-column cards, or one wide row when there is a single event; partners show as a logo grid (six per row on desktop, two on phones).

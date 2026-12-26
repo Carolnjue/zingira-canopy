@@ -1,34 +1,117 @@
-/* Zingira Canopy · public partners strip and events list (inherits the site's fonts) */
-.zcp-partners,.zcp-events{--zcp-ink:#11303F;--zcp-ink2:#4E6470;--zcp-line:#E3EAEC;--zcp-life:#2E9A4D;--zcp-life-d:#1B6A35;max-width:1120px;margin:0 auto;padding:8px 0;color:var(--zcp-ink)}
-.zcp-title{font-size:clamp(22px,2.4vw,30px);line-height:1.15;margin:0 0 6px;text-align:center}
-.zcp-intro{color:var(--zcp-ink2);text-align:center;max-width:60ch;margin:0 auto 22px;font-size:16px}
-.zcp-strip{list-style:none;margin:18px 0 0;padding:20px 0;display:flex;flex-wrap:wrap;justify-content:center;gap:12px 40px;border-top:1px solid var(--zcp-line);border-bottom:1px solid var(--zcp-line)}
-.zcp-strip li{margin:0;padding:0;flex:0 1 180px}
-.zcp-strip a,.zcp-item{display:flex;flex-direction:column;align-items:center;gap:6px;text-decoration:none;color:inherit;text-align:center;padding:6px}
-.zcp-mark{height:56px;display:flex;align-items:center;justify-content:center}
-.zcp-mark img{max-height:56px;max-width:160px;width:auto;height:auto;object-fit:contain;filter:grayscale(1);opacity:.82;transition:filter .2s,opacity .2s}
-.zcp-strip a:hover img,.zcp-strip a:focus-visible img{filter:none;opacity:1}
-.zcp-mono{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--zcp-line);font-weight:700;letter-spacing:.04em;color:var(--zcp-ink2);font-size:16px;background:#fff}
-.zcp-name{font-weight:700;font-size:14px;line-height:1.3}
-.zcp-type{font-size:12px;color:var(--zcp-ink2);line-height:1.3}
-.zcp-strip a:focus-visible{outline:2px solid var(--zcp-life);outline-offset:4px;border-radius:8px}
-.zcp-list{list-style:none;margin:18px 0 0;padding:0;border-top:1px solid var(--zcp-line)}
-.zcp-ev{display:grid;grid-template-columns:72px 1fr auto;gap:18px;align-items:start;padding:20px 0;border-bottom:1px solid var(--zcp-line);margin:0}
-.zcp-ev.off{opacity:.55}
-.zcp-date{display:flex;flex-direction:column;align-items:center;justify-content:center;width:72px;height:72px;border:1px solid var(--zcp-line);border-radius:14px;background:#fff;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--zcp-life-d)}
-.zcp-date b{font-size:28px;line-height:1;color:var(--zcp-ink);letter-spacing:0}
-.zcp-kind{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--zcp-life-d)}
-.zcp-body h3{margin:4px 0 6px;font-size:20px;line-height:1.25}
-.zcp-meta,.zcp-sum,.zcp-note{margin:0 0 6px;font-size:15px;color:var(--zcp-ink2);line-height:1.5}
-.zcp-note{font-size:13px}
-.zcp-btn{display:inline-block;white-space:nowrap;background:var(--zcp-life);color:#fff!important;text-decoration:none;font-weight:700;font-size:15px;padding:11px 18px;border-radius:999px}
-.zcp-btn:hover{background:var(--zcp-life-d)}
-.zcp-full{font-size:14px;font-weight:700;color:var(--zcp-ink2)}
-@media(max-width:640px){
-	.zcp-strip{gap:8px 16px}
-	.zcp-strip li{flex:0 1 calc(50% - 16px)}
-	.zcp-ev{grid-template-columns:60px 1fr;gap:14px}
-	.zcp-date{width:60px;height:60px}
-	.zcp-date b{font-size:24px}
-	.zcp-cta{grid-column:2}
+/* Zingira Canopy 1.6.1 · public events and partners sections.
+   Matches the zingirapesa.com page rhythm: 1240px container, 112/84/70px section padding,
+   four-dot eyebrow, Fraunces heading with a gold italic close, lead on the right. */
+.zcp-sec.zcp-sec{
+	--zcp-ink:var(--ink,#11303F);--zcp-body:var(--body,#3D525F);--zcp-mute:var(--mute,#647884);--zcp-line:var(--line,#E3EAEC);
+	--zcp-paper:var(--paper,#FBFAF6);--zcp-life:var(--life,#2E9A4D);--zcp-life-d:var(--life-d,#1B6A35);--zcp-gold:var(--gold,#D2A343);
+	--zcp-water:var(--water,#1B76BD);--zcp-air:var(--air,#56B4E5);--zcp-soil:var(--soil,#A35F2C);
+	--zcp-hf:var(--hf,'Fraunces',Georgia,'Times New Roman',serif);--zcp-bf:var(--bf,'Manrope',system-ui,-apple-system,'Segoe UI',sans-serif);
+	position:relative;display:block;margin:0;padding:112px 0;background:#fff;color:var(--zcp-body);font-family:var(--zcp-bf);font-size:17px;line-height:1.6;text-align:left
 }
+.zcp-sec.zcp-sec+.zcp-sec{padding-top:0}
+.zcp-sec.zcp-sec:has(+.zcp-sec){padding-bottom:72px}
+.zcp-sec.zcp-sec+.zcp-sec.zcp-sec .zcp-wrap{border-top:1px solid var(--zcp-line);padding-top:72px}
+.zcp-sec.zcp-sec *,.zcp-sec.zcp-sec *::before,.zcp-sec.zcp-sec *::after{box-sizing:border-box}
+.zcp-sec.zcp-sec .zcp-wrap{width:min(1240px,100% - 40px);margin-inline:auto}
+
+/* Head */
+.zcp-sec.zcp-sec .zcp-head{display:grid;grid-template-columns:1.2fr .8fr;gap:48px;align-items:end;margin:0 0 48px}
+.zcp-sec.zcp-sec .zcp-eyebrow{display:inline-flex;align-items:center;gap:12px;font:800 12.5px/1.2 var(--zcp-bf);letter-spacing:.18em;text-transform:uppercase;color:var(--zcp-water);margin:0 0 18px}
+.zcp-sec.zcp-sec .zcp-eyebrow i{display:inline-flex;gap:3px}
+.zcp-sec.zcp-sec .zcp-eyebrow b{display:block;width:7px;height:7px;border-radius:50%}
+.zcp-sec.zcp-sec .zcp-eyebrow b:nth-child(1){background:var(--zcp-air)}
+.zcp-sec.zcp-sec .zcp-eyebrow b:nth-child(2){background:var(--zcp-water)}
+.zcp-sec.zcp-sec .zcp-eyebrow b:nth-child(3){background:var(--zcp-soil)}
+.zcp-sec.zcp-sec .zcp-eyebrow b:nth-child(4){background:var(--zcp-life)}
+.zcp-sec.zcp-sec .zcp-h2{margin:0;font-family:var(--zcp-hf);font-weight:700;font-size:clamp(34px,4.6vw,58px);line-height:1.08;letter-spacing:-.015em;color:var(--zcp-ink);text-align:left}
+.zcp-sec.zcp-sec .zcp-h2 em{font-style:italic;font-weight:600;color:var(--zcp-gold)}
+.zcp-sec.zcp-sec .zcp-lead{margin:0;font-size:19px;line-height:1.6;color:var(--zcp-body);max-width:640px}
+
+/* Buttons */
+.zcp-sec.zcp-sec .zcp-btn{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;background:var(--zcp-life);color:#fff!important;text-decoration:none!important;font:700 15px/1 var(--zcp-bf);padding:14px 22px;border-radius:999px;border:1px solid var(--zcp-life);transition:background .2s,border-color .2s}
+.zcp-sec.zcp-sec .zcp-btn:hover{background:var(--zcp-life-d);border-color:var(--zcp-life-d)}
+.zcp-sec.zcp-sec .zcp-btn.ghost{background:#fff;color:var(--zcp-ink)!important;border-color:var(--zcp-line)}
+.zcp-sec.zcp-sec .zcp-btn.ghost:hover{border-color:var(--zcp-life);color:var(--zcp-life-d)!important;background:#fff}
+.zcp-sec.zcp-sec .zcp-btn:focus-visible,.zcp-sec a:focus-visible{outline:2px solid var(--zcp-water);outline-offset:3px}
+
+/* Events */
+.zcp-sec.zcp-sec .zcp-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.zcp-sec.zcp-sec .zcp-ev{margin:0;display:grid;grid-template-columns:76px 1fr;grid-template-rows:1fr auto;gap:6px 22px;padding:26px;border:1px solid var(--zcp-line);border-radius:20px;background:#fff}
+.zcp-sec.zcp-sec .zcp-date{grid-row:1/3;display:flex;flex-direction:column;align-items:center;justify-content:center;width:76px;height:76px;border-radius:16px;background:var(--zcp-paper);border:1px solid var(--zcp-line);font:800 12px/1 var(--zcp-bf);letter-spacing:.12em;text-transform:uppercase;color:var(--zcp-life-d)}
+.zcp-sec.zcp-sec .zcp-date b{display:block;font:700 30px/1 var(--zcp-hf);letter-spacing:0;color:var(--zcp-ink);margin-bottom:4px}
+.zcp-sec.zcp-sec .zcp-kind{display:block;font:800 11.5px/1.2 var(--zcp-bf);letter-spacing:.14em;text-transform:uppercase;color:var(--zcp-life-d)}
+.zcp-sec.zcp-sec .zcp-body h3{margin:8px 0 10px;font:700 22px/1.25 var(--zcp-hf);color:var(--zcp-ink)}
+.zcp-sec.zcp-sec .zcp-meta{margin:0 0 10px;display:grid;gap:2px;font-size:15px;color:var(--zcp-mute)}
+.zcp-sec.zcp-sec .zcp-sum{margin:0;font-size:15.5px;color:var(--zcp-body)}
+.zcp-sec.zcp-sec .zcp-cta{grid-column:2;display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;margin-top:14px}
+.zcp-sec.zcp-sec .zcp-cta small{font-size:13px;color:var(--zcp-mute)}
+.zcp-sec.zcp-sec .zcp-full{font:700 14px var(--zcp-bf);color:var(--zcp-mute)}
+/* A single event reads as one wide row */
+.zcp-sec.zcp-sec .zcp-list.one{grid-template-columns:1fr}
+.zcp-sec.zcp-sec .zcp-list.one .zcp-ev{grid-template-columns:76px 1fr auto;grid-template-rows:auto;align-items:center;padding:30px 32px}
+.zcp-sec.zcp-sec .zcp-list.one .zcp-date{grid-row:auto}
+.zcp-sec.zcp-sec .zcp-list.one .zcp-cta{grid-column:3;margin:0;flex-direction:column;align-items:flex-end;text-align:right}
+.zcp-sec.zcp-sec .zcp-list.one .zcp-sum{max-width:68ch}
+
+/* Partners */
+.zcp-sec.zcp-sec .zcp-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:14px}
+.zcp-sec.zcp-sec .zcp-grid li{margin:0;min-width:0}
+.zcp-sec.zcp-sec .zcp-grid a,.zcp-sec.zcp-sec .zcp-item{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;padding:24px 16px 20px;border:1px solid var(--zcp-line);border-radius:18px;background:#fff;text-align:center;text-decoration:none!important;color:inherit;transition:border-color .2s}
+.zcp-sec.zcp-sec .zcp-grid a:hover{border-color:var(--zcp-life)}
+.zcp-sec.zcp-sec .zcp-mark{height:60px;width:100%;display:flex;align-items:center;justify-content:center;margin-bottom:6px}
+.zcp-sec.zcp-sec .zcp-mark img{max-height:56px;max-width:150px;width:auto;height:auto;object-fit:contain;filter:grayscale(1);opacity:.85;transition:filter .2s,opacity .2s}
+.zcp-sec.zcp-sec .zcp-grid a:hover img{filter:none;opacity:1}
+.zcp-sec.zcp-sec .zcp-mono{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:var(--zcp-paper);border:1px solid var(--zcp-line);font:700 16px var(--zcp-bf);letter-spacing:.04em;color:var(--zcp-body)}
+.zcp-sec.zcp-sec .zcp-name{font:700 15px/1.3 var(--zcp-bf);color:var(--zcp-ink);overflow-wrap:anywhere}
+.zcp-sec.zcp-sec .zcp-type{font-size:12.5px;line-height:1.35;color:var(--zcp-mute)}
+
+/* Empty state */
+.zcp-sec.zcp-sec .zcp-empty{display:flex;align-items:center;gap:24px;padding:30px 32px;border:1px dashed #CFDADD;border-radius:20px;background:var(--zcp-paper)}
+.zcp-sec.zcp-sec .zcp-eicon{flex:none;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:#fff;border:1px solid var(--zcp-line);color:var(--zcp-life-d)}
+.zcp-sec.zcp-sec .zcp-eicon svg{width:28px;height:28px}
+.zcp-sec.zcp-sec .zcp-empty>div{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px 28px;flex:1}
+.zcp-sec.zcp-sec .zcp-empty p{margin:0;font-size:17px;color:var(--zcp-ink);max-width:60ch}
+
+@media(max-width:980px){
+	.zcp-sec.zcp-sec{padding:84px 0}
+	.zcp-sec.zcp-sec+.zcp-sec{padding-top:0}
+	.zcp-sec.zcp-sec:has(+.zcp-sec){padding-bottom:56px}
+	.zcp-sec.zcp-sec+.zcp-sec.zcp-sec .zcp-wrap{padding-top:56px}
+	.zcp-sec.zcp-sec .zcp-head{grid-template-columns:1fr;gap:18px;margin-bottom:36px}
+	.zcp-sec.zcp-sec .zcp-list{grid-template-columns:1fr}
+}
+@media(max-width:640px){
+	.zcp-sec.zcp-sec{padding:70px 0;font-size:16px}
+	.zcp-sec.zcp-sec:has(+.zcp-sec){padding-bottom:48px}
+	.zcp-sec.zcp-sec+.zcp-sec.zcp-sec .zcp-wrap{padding-top:48px}
+	.zcp-sec.zcp-sec .zcp-lead{font-size:17px}
+	.zcp-sec.zcp-sec .zcp-ev,.zcp-sec.zcp-sec .zcp-list.one .zcp-ev{grid-template-columns:58px 1fr;grid-template-rows:auto;gap:4px 16px;padding:20px;align-items:start}
+	.zcp-sec.zcp-sec .zcp-date,.zcp-sec.zcp-sec .zcp-list.one .zcp-date{grid-row:auto;width:58px;height:58px;border-radius:14px}
+	.zcp-sec.zcp-sec .zcp-date b{font-size:24px}
+	.zcp-sec.zcp-sec .zcp-body h3{font-size:19px;margin-top:6px}
+	.zcp-sec.zcp-sec .zcp-cta,.zcp-sec.zcp-sec .zcp-list.one .zcp-cta{grid-column:1/-1;flex-direction:column;align-items:stretch;text-align:center;margin-top:12px}
+	.zcp-sec.zcp-sec .zcp-cta .zcp-btn{width:100%}
+	.zcp-sec.zcp-sec .zcp-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+	.zcp-sec.zcp-sec .zcp-grid a,.zcp-sec.zcp-sec .zcp-item{padding:18px 10px 16px}
+	.zcp-sec.zcp-sec .zcp-mark{height:48px}
+	.zcp-sec.zcp-sec .zcp-mark img{max-height:44px;max-width:120px}
+	.zcp-sec.zcp-sec .zcp-mono{width:46px;height:46px;font-size:14px}
+	.zcp-sec.zcp-sec .zcp-empty{flex-direction:column;align-items:flex-start;padding:24px;gap:16px}
+	.zcp-sec.zcp-sec .zcp-empty>div{flex-direction:column;align-items:stretch}
+	.zcp-sec.zcp-sec .zcp-empty .zcp-btn{width:100%;white-space:normal;text-align:center;line-height:1.3}
+}
+
+/* The Zingira Pesa theme forces color and font-family to inherit (with !important) on inline text
+   and headings inside .zp-page; these restore the section's own type colours. */
+.zcp-sec.zcp-sec .zcp-eyebrow{color:var(--zcp-water)!important}
+.zcp-sec.zcp-sec .zcp-h2,.zcp-sec.zcp-sec .zcp-body h3{color:var(--zcp-ink)!important;font-family:var(--zcp-hf)!important}
+.zcp-sec.zcp-sec .zcp-h2 em{color:#8C6A1C!important;font-family:var(--zcp-hf)!important}
+.zcp-sec.zcp-sec .zcp-lead,.zcp-sec.zcp-sec .zcp-sum{color:var(--zcp-body)!important}
+.zcp-sec.zcp-sec .zcp-date b{color:var(--zcp-ink)!important;font-family:var(--zcp-hf)!important}
+.zcp-sec.zcp-sec .zcp-kind{color:var(--zcp-life-d)!important}
+.zcp-sec.zcp-sec .zcp-meta,.zcp-sec.zcp-sec .zcp-meta span,.zcp-sec.zcp-sec .zcp-type,.zcp-sec.zcp-sec .zcp-cta small,.zcp-sec.zcp-sec .zcp-full{color:var(--zcp-mute)!important}
+.zcp-sec.zcp-sec .zcp-name,.zcp-sec.zcp-sec .zcp-empty p{color:var(--zcp-ink)!important}
+.zcp-sec.zcp-sec .zcp-mono{color:var(--zcp-body)!important}
+.zcp-sec.zcp-sec .zcp-btn{color:#fff!important;font-family:var(--zcp-bf)!important}
+.zcp-sec.zcp-sec .zcp-btn.ghost{color:var(--zcp-ink)!important}
+.zcp-sec.zcp-sec .zcp-btn.ghost:hover{color:var(--zcp-life-d)!important}

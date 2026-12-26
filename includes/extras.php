@@ -718,8 +718,45 @@ final class Zingira_Canopy_Extras {
 		return strtoupper( mb_substr( $w[0], 0, 1 ) . ( isset( $w[1] ) ? mb_substr( $w[1], 0, 1 ) : '' ) );
 	}
 
+	/* "Upcoming events" → "Upcoming <em>events</em>"; a "|" sets where the gold part starts. */
+	private static function heading( $title ) {
+		$title = trim( (string) $title );
+		if ( '' === $title ) {
+			return '';
+		}
+		if ( false !== strpos( $title, '|' ) ) {
+			list( $a, $b ) = array_map( 'trim', explode( '|', $title, 2 ) );
+		} else {
+			$cut = strrpos( $title, ' ' );
+			$a   = false === $cut ? '' : substr( $title, 0, $cut );
+			$b   = false === $cut ? $title : substr( $title, $cut + 1 );
+		}
+		return '<h2 class="zcp-h2">' . ( '' !== $a ? esc_html( $a ) . ' ' : '' ) . '<em>' . esc_html( $b ) . '</em></h2>';
+	}
+
+	/* Section opening that matches the mentorship page: eyebrow and heading on the left, a short lead on the right. */
+	private static function open( $kind, $a, $count = 0 ) {
+		$h = '<section class="zcp-sec zcp-' . $kind . '" aria-label="' . esc_attr( str_replace( '|', '', $a['title'] ? $a['title'] : $a['eyebrow'] ) ) . '"><div class="zcp-wrap">';
+		if ( $a['eyebrow'] || $a['title'] || $a['intro'] ) {
+			$h .= '<header class="zcp-head"><div>' . ( $a['eyebrow'] ? '<span class="zcp-eyebrow"><i aria-hidden="true"><b></b><b></b><b></b><b></b></i>' . esc_html( $a['eyebrow'] ) . '</span>' : '' ) . self::heading( $a['title'] ) . '</div>'
+				. ( $a['intro'] ? '<p class="zcp-lead">' . esc_html( $a['intro'] ) . '</p>' : '' ) . '</header>';
+		}
+		return $h;
+	}
+
+	private static function empty_state( $kind, $text ) {
+		$wa   = Zingira_Canopy::settings()['whatsapp'];
+		$icon = 'events' === $kind
+			? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3.5 10h17M8 3v4M16 3v4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="15" r="1.6" fill="currentColor"/></svg>'
+			: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c-4.5-2.6-8-6-8-10.2A4.3 4.3 0 0 1 12 8a4.3 4.3 0 0 1 8 2.8C20 15 16.5 18.4 12 21z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+		$cta  = 'events' === $kind
+			? '<a class="zcp-btn ghost" href="' . esc_url( Zingira_Canopy::wa_url( $wa, "Hello, please tell me when the next Seedling to Canopy event is announced.\nName: \nTown and country: " ) ) . '" target="_blank" rel="noopener">Tell me on WhatsApp</a>'
+			: '<a class="zcp-btn ghost" href="mailto:' . esc_attr( Zingira_Canopy::settings()['from'] ) . '?subject=' . rawurlencode( 'Supporting Seedling to Canopy' ) . '">Become a supporter</a>';
+		return '<div class="zcp-empty"><span class="zcp-eicon">' . $icon . '</span><div><p>' . esc_html( $text ) . '</p>' . $cta . '</div></div>';
+	}
+
 	public static function sc_partners( $atts = array() ) {
-		$a    = shortcode_atts( array( 'title' => 'Partners and supporters', 'type' => '', 'intro' => '' ), (array) $atts, 'canopy_partners' );
+		$a    = shortcode_atts( array( 'title' => 'Partners and supporters', 'eyebrow' => 'Partners', 'type' => '', 'intro' => 'The organisations that fund, host and support Seedling to Canopy.', 'empty' => '' ), (array) $atts, 'canopy_partners' );
 		$list = self::partners( true );
 		if ( $a['type'] ) {
 			$want = array_map( 'trim', explode( ',', $a['type'] ) );
@@ -727,28 +764,25 @@ final class Zingira_Canopy_Extras {
 				return in_array( $p['type'], $want, true );
 			} ) );
 		}
-		if ( ! $list ) {
+		if ( ! $list && ! $a['empty'] ) {
 			return '';
 		}
 		self::style();
-		$h = '<section class="zcp-partners" aria-label="' . esc_attr( $a['title'] ) . '">';
-		if ( $a['title'] ) {
-			$h .= '<h2 class="zcp-title">' . esc_html( $a['title'] ) . '</h2>';
+		$h = self::open( 'partners', $a );
+		if ( ! $list ) {
+			return $h . self::empty_state( 'partners', $a['empty'] ) . '</div></section>';
 		}
-		if ( $a['intro'] ) {
-			$h .= '<p class="zcp-intro">' . esc_html( $a['intro'] ) . '</p>';
-		}
-		$h .= '<ul class="zcp-strip">';
+		$h .= '<ul class="zcp-grid">';
 		foreach ( $list as $p ) {
 			$mark  = $p['logo'] ? '<img src="' . esc_url( $p['logo'] ) . '" alt="' . esc_attr( $p['name'] ) . '" loading="lazy">' : '<span class="zcp-mono" aria-hidden="true">' . esc_html( self::initials( $p['name'] ) ) . '</span>';
 			$inner = '<span class="zcp-mark">' . $mark . '</span><span class="zcp-name">' . esc_html( $p['name'] ) . '</span><span class="zcp-type">' . esc_html( $p['typeName'] ) . '</span>';
 			$h    .= '<li' . ( $p['line'] ? ' title="' . esc_attr( $p['line'] ) . '"' : '' ) . '>' . ( $p['link'] ? '<a href="' . esc_url( $p['link'] ) . '" target="_blank" rel="noopener">' . $inner . '</a>' : '<span class="zcp-item">' . $inner . '</span>' ) . '</li>';
 		}
-		return $h . '</ul></section>';
+		return $h . '</ul></div></section>';
 	}
 
 	public static function sc_events( $atts = array() ) {
-		$a    = shortcode_atts( array( 'title' => 'Upcoming events', 'limit' => 4, 'empty' => '' ), (array) $atts, 'canopy_events' );
+		$a    = shortcode_atts( array( 'title' => 'Upcoming events', 'eyebrow' => 'Events', 'limit' => 4, 'intro' => 'Webinars, grants clinics and field days for mentees, mentors and anyone who wants to work with nature.', 'empty' => '' ), (array) $atts, 'canopy_events' );
 		$list = array();
 		foreach ( self::events( 'upcoming', array( 'live' ) ) as $p ) {
 			$aud = (array) json_decode( (string) get_post_meta( $p->ID, '_zcan_aud', true ), true );
@@ -763,17 +797,15 @@ final class Zingira_Canopy_Extras {
 			return '';
 		}
 		self::style();
-		$wa = Zingira_Canopy::settings()['whatsapp'];
-		$h  = '<section class="zcp-events" aria-label="' . esc_attr( $a['title'] ) . '">' . ( $a['title'] ? '<h2 class="zcp-title">' . esc_html( $a['title'] ) . '</h2>' : '' );
+		$h = self::open( 'events', $a );
 		if ( ! $list ) {
-			return $h . '<p class="zcp-intro">' . esc_html( $a['empty'] ) . '</p></section>';
+			return $h . self::empty_state( 'events', $a['empty'] ) . '</div></section>';
 		}
-		$h .= '<ol class="zcp-list">';
+		$wa = Zingira_Canopy::settings()['whatsapp'];
+		$h .= '<ol class="zcp-list' . ( 1 === count( $list ) ? ' one' : '' ) . '">';
 		foreach ( $list as $e ) {
-			$z   = self::zone( $e['tz'] );
-			$d   = new DateTime( '@' . $e['start'] );
-			$d->setTimezone( $z );
-			$cta = '';
+			$d = new DateTime( '@' . $e['start'] );
+			$d->setTimezone( self::zone( $e['tz'] ) );
 			if ( $e['full'] ) {
 				$cta = '<span class="zcp-full">Fully booked</span>';
 			} elseif ( 'form' === $e['reg'] && $e['regUrl'] ) {
@@ -783,12 +815,13 @@ final class Zingira_Canopy_Extras {
 				$cta  = '<a class="zcp-btn" href="' . esc_url( Zingira_Canopy::wa_url( $wa, $text ) ) . '" target="_blank" rel="noopener">Register on WhatsApp</a>';
 			}
 			$where = 'online' === $e['format'] ? 'Online' : ( 'hybrid' === $e['format'] ? $e['place'] . ' and online' : $e['place'] );
-			$h    .= '<li class="zcp-ev' . ( 'cancelled' === $e['status'] ? ' off' : '' ) . '"><time class="zcp-date" datetime="' . esc_attr( gmdate( 'c', $e['start'] ) ) . '"><b>' . esc_html( $d->format( 'j' ) ) . '</b>' . esc_html( $d->format( 'M' ) ) . '</time>'
+			$left  = $e['cap'] ? (int) max( 0, $e['cap'] - $e['count'] ) : 0;
+			$h    .= '<li class="zcp-ev"><time class="zcp-date" datetime="' . esc_attr( gmdate( 'c', $e['start'] ) ) . '"><b>' . esc_html( $d->format( 'j' ) ) . '</b>' . esc_html( $d->format( 'M' ) ) . '</time>'
 				. '<div class="zcp-body"><span class="zcp-kind">' . esc_html( $e['kindName'] ) . '</span><h3>' . esc_html( $e['title'] ) . '</h3>'
-				. '<p class="zcp-meta">' . esc_html( $e['whenText'] ) . '<br>' . esc_html( $where ) . ( $e['cap'] ? ' · ' . (int) max( 0, $e['cap'] - $e['count'] ) . ' places left' : '' ) . '</p>'
-				. ( $e['summary'] ? '<p class="zcp-sum">' . esc_html( $e['summary'] ) . '</p>' : '' )
-				. ( 'in_person' === $e['format'] ? '' : '<p class="zcp-note">The joining link is sent when you register.</p>' ) . '</div><div class="zcp-cta">' . $cta . '</div></li>';
+				. '<p class="zcp-meta"><span>' . esc_html( $e['whenText'] ) . '</span><span>' . esc_html( $where ) . ( $left ? ' · ' . $left . ' places left' : '' ) . '</span></p>'
+				. ( $e['summary'] ? '<p class="zcp-sum">' . esc_html( $e['summary'] ) . '</p>' : '' ) . '</div>'
+				. '<div class="zcp-cta">' . $cta . ( 'in_person' === $e['format'] || $e['full'] ? '' : '<small>Joining link sent when you register</small>' ) . '</div></li>';
 		}
-		return $h . '</ol></section>';
+		return $h . '</ol></div></section>';
 	}
 }
