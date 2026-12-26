@@ -1,0 +1,34 @@
+/* Zingira Canopy · public partners strip and events list (inherits the site's fonts) */
+.zcp-partners,.zcp-events{--zcp-ink:#11303F;--zcp-ink2:#4E6470;--zcp-line:#E3EAEC;--zcp-life:#2E9A4D;--zcp-life-d:#1B6A35;max-width:1120px;margin:0 auto;padding:8px 0;color:var(--zcp-ink)}
+.zcp-title{font-size:clamp(22px,2.4vw,30px);line-height:1.15;margin:0 0 6px;text-align:center}
+.zcp-intro{color:var(--zcp-ink2);text-align:center;max-width:60ch;margin:0 auto 22px;font-size:16px}
+.zcp-strip{list-style:none;margin:18px 0 0;padding:20px 0;display:flex;flex-wrap:wrap;justify-content:center;gap:12px 40px;border-top:1px solid var(--zcp-line);border-bottom:1px solid var(--zcp-line)}
+.zcp-strip li{margin:0;padding:0;flex:0 1 180px}
+.zcp-strip a,.zcp-item{display:flex;flex-direction:column;align-items:center;gap:6px;text-decoration:none;color:inherit;text-align:center;padding:6px}
+.zcp-mark{height:56px;display:flex;align-items:center;justify-content:center}
+.zcp-mark img{max-height:56px;max-width:160px;width:auto;height:auto;object-fit:contain;filter:grayscale(1);opacity:.82;transition:filter .2s,opacity .2s}
+.zcp-strip a:hover img,.zcp-strip a:focus-visible img{filter:none;opacity:1}
+.zcp-mono{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--zcp-line);font-weight:700;letter-spacing:.04em;color:var(--zcp-ink2);font-size:16px;background:#fff}
+.zcp-name{font-weight:700;font-size:14px;line-height:1.3}
+.zcp-type{font-size:12px;color:var(--zcp-ink2);line-height:1.3}
+.zcp-strip a:focus-visible{outline:2px solid var(--zcp-life);outline-offset:4px;border-radius:8px}
+.zcp-list{list-style:none;margin:18px 0 0;padding:0;border-top:1px solid var(--zcp-line)}
+.zcp-ev{display:grid;grid-template-columns:72px 1fr auto;gap:18px;align-items:start;padding:20px 0;border-bottom:1px solid var(--zcp-line);margin:0}
+.zcp-ev.off{opacity:.55}
+.zcp-date{display:flex;flex-direction:column;align-items:center;justify-content:center;width:72px;height:72px;border:1px solid var(--zcp-line);border-radius:14px;background:#fff;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--zcp-life-d)}
+.zcp-date b{font-size:28px;line-height:1;color:var(--zcp-ink);letter-spacing:0}
+.zcp-kind{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--zcp-life-d)}
+.zcp-body h3{margin:4px 0 6px;font-size:20px;line-height:1.25}
+.zcp-meta,.zcp-sum,.zcp-note{margin:0 0 6px;font-size:15px;color:var(--zcp-ink2);line-height:1.5}
+.zcp-note{font-size:13px}
+.zcp-btn{display:inline-block;white-space:nowrap;background:var(--zcp-life);color:#fff!important;text-decoration:none;font-weight:700;font-size:15px;padding:11px 18px;border-radius:999px}
+.zcp-btn:hover{background:var(--zcp-life-d)}
+.zcp-full{font-size:14px;font-weight:700;color:var(--zcp-ink2)}
+@media(max-width:640px){
+	.zcp-strip{gap:8px 16px}
+	.zcp-strip li{flex:0 1 calc(50% - 16px)}
+	.zcp-ev{grid-template-columns:60px 1fr;gap:14px}
+	.zcp-date{width:60px;height:60px}
+	.zcp-date b{font-size:24px}
+	.zcp-cta{grid-column:2}
+}

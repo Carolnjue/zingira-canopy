@@ -41,7 +41,7 @@ final class Zingira_Canopy_Admin {
 		if ( empty( $submenu['zcan'] ) ) {
 			return;
 		}
-		$order = array( 'zcan' => 0, 'zcan-report' => 1, 'edit.php?post_type=' . Zingira_Canopy::COHORT => 2, 'zcan-settings' => 3 );
+		$order = array( 'zcan' => 0, 'zcan-report' => 1, 'edit.php?post_type=' . Zingira_Canopy::COHORT => 2, 'edit.php?post_type=' . Zingira_Canopy_Extras::EVENT => 3, 'edit.php?post_type=' . Zingira_Canopy_Extras::PARTNER => 4, 'zcan-settings' => 5 );
 		usort( $submenu['zcan'], function ( $a, $b ) use ( $order ) {
 			$x = isset( $order[ $a[2] ] ) ? $order[ $a[2] ] : 9;
 			$y = isset( $order[ $b[2] ] ) ? $order[ $b[2] ] : 9;
@@ -237,8 +237,10 @@ final class Zingira_Canopy_Admin {
 		return array(
 			'funnel' => $funnel,
 			'by'     => $by,
-			'head'   => array( 'Name', 'WhatsApp', 'Email', 'Country', 'Town', 'Gender', 'Cohort', 'Area', 'Joined', 'Activated', 'Seedling', 'Sapling', 'Canopy', 'Certificate', 'Ground partner', 'Knowledge of the field (start)', 'Knowledge of the field (end)', 'Earned from nature work (start)', 'Earned from nature work (end)', 'Organised a community activity (start)', 'Organised a community activity (end)' ),
+			'head'   => array( 'Name', 'WhatsApp', 'Email', 'Country', 'Town', 'Gender', 'Cohort', 'Area', 'Joined', 'Activated', 'Seedling', 'Sapling', 'Canopy', 'Certificate', 'Ground partner', 'Knowledge of the field (start)', 'Knowledge of the field (end)', 'Earned from nature work (start)', 'Earned from nature work (end)', 'Organised a community activity (start)', 'Organised a community activity (end)', 'Events attended' ),
 			'rows'   => $rows,
+			'events' => Zingira_Canopy_Extras::report_rows(),
+			'mentors' => count( self::mentors() ),
 		);
 	}
 
@@ -792,7 +794,7 @@ final class Zingira_Canopy_Admin {
 		$apps    = self::applications();
 		$mentees = get_users( array( 'role' => 'canopy_mentee', 'number' => 1000 ) );
 		$areas   = zcan_areas();
-		$funnel  = array( 'Applied' => 0, 'Accepted' => 0, 'Activated' => 0, 'Profile done' => 0, 'Step 1 approved' => 0, 'Step 2 approved' => 0, 'Certified' => 0, 'Ground partners' => 0 );
+		$funnel  = array( 'Applied' => 0, 'Accepted' => 0, 'Activated' => 0, 'Profile done' => 0, 'Attended an event' => 0, 'Step 1 approved' => 0, 'Step 2 approved' => 0, 'Certified' => 0, 'Ground partners' => 0 );
 		$by      = array( 'Country' => array(), 'Gender' => array(), 'Area' => array(), 'Cohort' => array() );
 		foreach ( $apps as $a ) {
 			if ( 'mentee' === $a['type'] && ! $a['dup'] ) {
@@ -806,6 +808,7 @@ final class Zingira_Canopy_Admin {
 			$funnel['Accepted']++;
 			$funnel['Activated']       += $c['active'] ? 1 : 0;
 			$funnel['Profile done']    += $c['profile'] ? 1 : 0;
+			$funnel['Attended an event'] += $c['events'] ? 1 : 0;
 			$funnel['Step 1 approved'] += 'approved' === $c['steps'][1] ? 1 : 0;
 			$funnel['Step 2 approved'] += 'approved' === $c['steps'][2] ? 1 : 0;
 			$funnel['Certified']       += $c['cert'] ? 1 : 0;
@@ -826,7 +829,7 @@ final class Zingira_Canopy_Admin {
 			}
 			$b = json_decode( (string) get_user_meta( $id, '_zcan_baseline', true ), true );
 			$x = json_decode( (string) get_user_meta( $id, '_zcan_exit', true ), true );
-			$rows[] = array( $u->display_name, '+' . $c['phone'], Zingira_Canopy::real_email( $u ), $dims['Country'], (string) get_user_meta( $id, '_zcan_town', true ), $dims['Gender'], $dims['Cohort'], $dims['Area'], wp_date( 'Y-m-d', (int) get_user_meta( $id, '_zcan_joined', true ) ), $c['active'] ? 'yes' : 'no', $c['steps'][1], $c['steps'][2], $c['steps'][3], $c['cert'] ? home_url( '/' . Zingira_Canopy::BASE . '/certificate/' . get_user_meta( $id, '_zcan_cert', true ) . '/' ) : '', get_user_meta( $id, '_zcan_partner', true ) ? 'yes' : '', is_array( $b ) && isset( $b['conf'] ) ? $b['conf'] : '', is_array( $x ) && isset( $x['conf'] ) ? $x['conf'] : '', is_array( $b ) && isset( $b['income'] ) ? $b['income'] : '', is_array( $x ) && isset( $x['income'] ) ? $x['income'] : '', is_array( $b ) && isset( $b['project'] ) ? $b['project'] : '', is_array( $x ) && isset( $x['project'] ) ? $x['project'] : '' );
+			$rows[] = array( $u->display_name, '+' . $c['phone'], Zingira_Canopy::real_email( $u ), $dims['Country'], (string) get_user_meta( $id, '_zcan_town', true ), $dims['Gender'], $dims['Cohort'], $dims['Area'], wp_date( 'Y-m-d', (int) get_user_meta( $id, '_zcan_joined', true ) ), $c['active'] ? 'yes' : 'no', $c['steps'][1], $c['steps'][2], $c['steps'][3], $c['cert'] ? home_url( '/' . Zingira_Canopy::BASE . '/certificate/' . get_user_meta( $id, '_zcan_cert', true ) . '/' ) : '', get_user_meta( $id, '_zcan_partner', true ) ? 'yes' : '', is_array( $b ) && isset( $b['conf'] ) ? $b['conf'] : '', is_array( $x ) && isset( $x['conf'] ) ? $x['conf'] : '', is_array( $b ) && isset( $b['income'] ) ? $b['income'] : '', is_array( $x ) && isset( $x['income'] ) ? $x['income'] : '', is_array( $b ) && isset( $b['project'] ) ? $b['project'] : '', is_array( $x ) && isset( $x['project'] ) ? $x['project'] : '', (int) $c['events'] );
 		}
 		return array( $funnel, $by, $rows );
 	}
@@ -867,7 +870,7 @@ final class Zingira_Canopy_Admin {
 		header( 'Content-Type: text/csv; charset=utf-8' );
 		header( 'Content-Disposition: attachment; filename=seedling-to-canopy-' . gmdate( 'Y-m-d' ) . '.csv' );
 		$out = fopen( 'php://output', 'w' );
-		fputcsv( $out, array( 'Name', 'WhatsApp', 'Email', 'Country', 'Town', 'Gender', 'Cohort', 'Area', 'Joined', 'Activated', 'Seedling', 'Sapling', 'Canopy', 'Certificate', 'Ground partner', 'Knowledge of the field (start)', 'Knowledge of the field (end)', 'Earned from nature work (start)', 'Earned from nature work (end)', 'Organised a community activity (start)', 'Organised a community activity (end)' ) );
+		fputcsv( $out, array( 'Name', 'WhatsApp', 'Email', 'Country', 'Town', 'Gender', 'Cohort', 'Area', 'Joined', 'Activated', 'Seedling', 'Sapling', 'Canopy', 'Certificate', 'Ground partner', 'Knowledge of the field (start)', 'Knowledge of the field (end)', 'Earned from nature work (start)', 'Earned from nature work (end)', 'Organised a community activity (start)', 'Organised a community activity (end)', 'Events attended' ) );
 		foreach ( $rows as $r ) {
 			fputcsv( $out, $r );
 		}

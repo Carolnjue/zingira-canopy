@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name:       Zingira Canopy
- * Description:       Seedling to Canopy mentorship platform: applications, one-click acceptance, personal welcome links, mentee profiles, six 90-day pathways, mentor assignment and review, sessions, certificates and sponsor reporting. Works alongside Pentarch Live Edit.
- * Version:           1.5.0
+ * Description:       Seedling to Canopy mentorship platform: applications, one-click acceptance, personal welcome links, mentee profiles, six 90-day pathways, mentor assignment and review, sessions, events and attendance, partners and supporters, certificates and sponsor reporting. Works alongside Pentarch Live Edit.
+ * Version:           1.6.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Pentarch Systems Solutions for Zingira Pesa
@@ -15,10 +15,11 @@ defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/includes/pathways.php';
 require_once __DIR__ . '/includes/admin.php';
+require_once __DIR__ . '/includes/extras.php';
 
 final class Zingira_Canopy {
 
-	const VERSION = '1.5.0';
+	const VERSION = '1.6.0';
 	const NS      = 'canopy/v1';
 	const WORK    = 'canopy_work';
 	const COHORT  = 'canopy_cohort';
@@ -48,6 +49,7 @@ final class Zingira_Canopy {
 		add_filter( 'auth_cookie_expiration', array( __CLASS__, 'cookie_days' ), 10, 3 );
 		register_activation_hook( $file, array( __CLASS__, 'activate' ) );
 		Zingira_Canopy_Admin::init();
+		Zingira_Canopy_Extras::init();
 	}
 
 	/* ------------------------------------------------------------------
@@ -1012,6 +1014,7 @@ final class Zingira_Canopy {
 			'joined'    => (int) get_user_meta( $uid, '_zcan_joined', true ),
 			'mentor'    => $mentor,
 			'session'   => array( 'ts' => (int) get_user_meta( $uid, '_zcan_session', true ), 'meet' => (string) get_user_meta( $uid, '_zcan_meet', true ) ),
+			'attended'  => count( Zingira_Canopy_Extras::attended( $uid ) ),
 		);
 		if ( $out['reviewer'] ) {
 			$out['pending']  = count( self::review_query( false, 'ids' ) );
@@ -1290,6 +1293,7 @@ final class Zingira_Canopy {
 			'meet'     => (string) get_user_meta( $uid, '_zcan_meet', true ),
 			'last'     => $last,
 			'cert'     => (bool) get_user_meta( $uid, '_zcan_cert', true ),
+			'events'   => count( Zingira_Canopy_Extras::attended( $uid ) ),
 		);
 	}
 

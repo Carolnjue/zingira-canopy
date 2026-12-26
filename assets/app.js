@@ -4,7 +4,8 @@
 	var C = window.ZCAN || {};
 	var root = document.getElementById('zc-app');
 	var me = null;
-	var view = ({ '#review': 'review', '#mentees': 'mentees', '#manage': 'manage', '#people': 'people', '#report': 'report', '#settings': 'settings' })[location.hash] || 'home';
+	var VIEWS = { '#review': 'review', '#mentees': 'mentees', '#manage': 'manage', '#people': 'people', '#report': 'report', '#settings': 'settings', '#events': 'events', '#partners': 'partners' };
+	var view = ({ '#review': 'review', '#mentees': 'mentees', '#manage': 'manage', '#people': 'people', '#report': 'report', '#settings': 'settings', '#events': 'events', '#partners': 'partners' })[location.hash] || 'home';
 
 	function esc(s) {
 		return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -59,21 +60,55 @@
 		return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes());
 	}
 
+	/* Sections each person sees, in order. */
+	function navItems() {
+		if (!me) { return []; }
+		var t = [];
+		if (me.manager) {
+			t = [['manage', 'Dashboard'], ['people', 'People'], ['review', 'Review' + (me.pending ? ' <i>' + me.pending + '</i>' : '')], ['events', 'Events'], ['partners', 'Partners'], ['report', 'Report'], ['settings', 'Settings']];
+			if (me.mentee) { t.unshift(['home', 'My pathway']); }
+			return t;
+		}
+		if (me.mentee) { t.push(['home', 'My pathway']); }
+		if (me.reviewer) { t.push(['mentees', 'My mentees'], ['review', 'Review' + (me.pending ? ' <i>' + me.pending + '</i>' : '')]); }
+		if (me.mentee || me.reviewer) { t.push(['events', 'Events']); }
+		return t;
+	}
+
+	/* Partners and supporters, shown quietly at the foot of member pages. */
+	var partnersCache = null;
+	function partnerStrip() {
+		var paint = function (list) {
+			var el = $('#zc-pstrip');
+			if (!el || !list || !list.length) { return; }
+			el.innerHTML = '<section class="zc-pstrip" aria-label="Partners and supporters"><h3>Partners and supporters</h3><ul>' + list.map(function (p) {
+				var mark = p.logo ? '<img src="' + esc(p.logo) + '" alt="' + esc(p.name) + '" loading="lazy">' : '<span class="zc-mono" aria-hidden="true">' + esc(initials(p.name)) + '</span><b>' + esc(p.name) + '</b>';
+				var inner = '<span class="zc-pmark">' + mark + '</span><small>' + esc(p.typeName) + '</small>';
+				return '<li>' + (p.link ? '<a href="' + esc(p.link) + '" target="_blank" rel="noopener" title="' + esc(p.name + (p.line ? ': ' + p.line : '')) + '">' + inner + '</a>' : '<span title="' + esc(p.name) + '">' + inner + '</span>') + '</li>';
+			}).join('') + '</ul></section>';
+		};
+		if (partnersCache) { return paint(partnersCache); }
+		api('partners').then(function (l) { partnersCache = l; paint(l); }).catch(function () {});
+	}
+	function initials(n) { var w = String(n || '').replace(/[^\w\s]/g, '').trim().split(/\s+/); return ((w[0] || '').charAt(0) + (w[1] || '').charAt(0)).toUpperCase(); }
+
 	function shell(inner, opts) {
 		opts = opts || {};
-		var tabs = '';
-		if (me && me.reviewer) {
-			var t = me.mentee ? [['home', 'My pathway']] : [];
-			if (me.manager) { t.push(['manage', 'Dashboard'], ['people', 'People']); }
-			t.push(['mentees', 'My mentees'], ['review', 'Review' + (me.pending ? ' <i>' + me.pending + '</i>' : '')]);
-			if (me.manager) { t.push(['report', 'Report'], ['settings', 'Settings']); }
-			tabs = '<nav class="zc-tabs' + (t.length > 3 ? ' many' : '') + '">' + t.map(function (x) { return '<button data-go="' + x[0] + '" class="' + (view === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</nav>';
+		var tabs = '', t = navItems();
+		if (t.length > 1) {
+			var cur = t.filter(function (x) { return x[0] === view; })[0] || t[0];
+			var btns = t.map(function (x) { return '<button data-go="' + x[0] + '" class="' + (view === x[0] ? 'on' : '') + '"' + (view === x[0] ? ' aria-current="page"' : '') + '>' + x[1] + '</button>'; }).join('');
+			tabs = '<nav class="zc-tabs' + (t.length > 3 ? ' many' : '') + '" aria-label="My Canopy">' + btns + '</nav>' +
+				(t.length > 3 ? '<nav class="zc-navm" aria-label="My Canopy"><button class="zc-navb" id="zc-navb" aria-expanded="false" aria-controls="zc-navl"><span>' + cur[1] + '</span><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="zc-navl" id="zc-navl" hidden>' + btns + '</div></nav>' : '');
 		}
 		root.innerHTML =
-			'<header class="zc-top"><a class="zc-brand" href="' + esc(C.main) + '" target="_blank" rel="noopener"><img src="' + esc(C.logo) + '" alt="Zingira Pesa"></a>' +
+			'<header class="zc-top"><a class="zc-brand" href="' + esc(C.main) + '" target="_blank" rel="noopener"><img src="' + esc(C.logo) + '" alt="Zingira Pesa" onerror="this.outerHTML=\'<span class=zc-wordmark>Zingira Pesa</span>\'"></a>' +
 			'<div class="zc-top-r">' + (me ? '<span class="zc-hi">' + esc(me.first) + '</span><button class="zc-link" id="zc-out">Log out</button>' : '<span class="zc-tag">Seedling to Canopy</span>') + '</div></header>' +
-			tabs + '<main class="zc-main' + (opts.wide ? ' wide' : '') + '">' + inner + '</main>' +
+			tabs + '<main class="zc-main' + (opts.wide ? ' wide' : '') + '">' + inner + '</main>' + (opts.partners ? '<div id="zc-pstrip"></div>' : '') +
 			'<footer class="zc-foot"><a href="' + waLink() + '" target="_blank" rel="noopener" class="zc-wa"><span>Need help?</span> WhatsApp us</a><span>Zingira Pesa · Natural Capital. Real Value. Shared Prosperity.</span></footer>';
+		var nb = $('#zc-navb');
+		if (nb) { nb.onclick = function () { var l = $('#zc-navl'), open = l.hidden; l.hidden = !open; nb.setAttribute('aria-expanded', open ? 'true' : 'false'); }; }
+		if (opts.partners) { partnerStrip(); }
 		var out = $('#zc-out');
 		if (out) { out.onclick = function () { api('logout', { body: {} }).then(function () { location.href = location.pathname; }).catch(function () { location.reload(); }); }; }
 		$$('[data-go]').forEach(function (b) { b.onclick = function () { view = b.getAttribute('data-go'); history.replaceState(null, '', view === 'home' ? location.pathname : '#' + view); render(); }; });
@@ -331,9 +366,11 @@
 		}).join('');
 
 		var newbie = done === 0 && !me.cert ? '<section class="zc-card zc-new"><b>New to this? That is expected.</b> Each task below says what to do and what to send. Your mentor explains it in your first call, and you can message them any time you are stuck. Asking questions is part of learning.</section>' : '';
-		shell(head + handy() + (me.cert ? cert : mentorCard()) + (me.cert ? '' : cert) + newbie + cards +
-			'<section class="zc-card zc-tips"><h3>Your rhythm</h3><ul><li>About <b>3 hours a week</b> on your assignment.</li><li>A <b>WhatsApp update</b> to your mentor every two weeks.</li><li>One <b>30-minute call</b> a month.</li></ul></section>' +
-			'<section class="zc-card zc-tips zc-safe"><h3>Stay safe in the field</h3><ul><li>Visit places in <b>daylight</b>, and go with a friend or family member if you can.</li><li>Ask <b>permission</b> before going onto private or community land.</li><li>Ask before you <b>photograph people</b>, and never share photos of children.</li><li>Keep away from wild animals, fast water and steep ground. <b>No task is worth getting hurt.</b></li></ul></section>');
+		shell(head + handy() + (me.cert ? cert : mentorCard()) + (me.cert ? '' : cert) + nextEventCard() + newbie + cards +
+			'<section class="zc-card zc-tips zc-good"><h3>Good to know</h3>' +
+			'<details><summary>Your rhythm</summary><ul><li>About <b>3 hours a week</b> on your assignment.</li><li>A <b>WhatsApp update</b> to your mentor every two weeks.</li><li>One <b>30-minute call</b> a month, plus the monthly cohort webinar.</li></ul></details>' +
+			'<details><summary>Stay safe in the field</summary><ul><li>Visit places in <b>daylight</b>, and go with a friend or family member if you can.</li><li>Ask <b>permission</b> before going onto private or community land.</li><li>Ask before you <b>photograph people</b>, and never share photos of children.</li><li>Keep away from wild animals, fast water and steep ground. <b>No task is worth getting hurt.</b></li></ul></details></section>', { partners: true });
+		fillNextEvent();
 		$('#zc-edit').onclick = function () { editProfile = true; render(); };
 		bindHandy();
 		$$('.zc-wf').forEach(bindWork);
@@ -362,7 +399,7 @@
 		return '<form class="zc-wf" data-step="' + i + '" novalidate>' +
 			'<label>Tell us what you did and found<textarea name="text" rows="6" placeholder="Write it in your own words. Short is fine.">' + esc(text) + '</textarea></label>' +
 			'<label>Link <small>(optional: Google Drive, a video, a map)</small><input name="link" type="url" inputmode="url" value="' + esc(link) + '" placeholder="https://"></label>' +
-			'<label class="zc-file"><input type="file" name="photos" accept="image/\x2a" multiple><span>📷 Add photos</span><small>Up to 6 at a time</small></label><div class="zc-prev"></div>' +
+			'<label class="zc-file"><input type="file" name="photos" accept="image/\x2a" multiple><span><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><path d="M4 8h3l2-3h6l2 3h3v11H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>Add photos</span><small>Up to 6 at a time</small></label><div class="zc-prev"></div>' +
 			(w && w.photos.length ? '<p class="zc-muted">' + w.photos.length + ' photo' + (w.photos.length === 1 ? '' : 's') + ' already sent.</p>' : '') +
 			'<p class="zc-saved zc-muted"></p><p class="zc-msg" role="status"></p><button class="zc-btn" type="submit">' + (w ? 'Send again to my mentor' : 'Send to my mentor') + '</button></form>';
 	}
@@ -431,7 +468,7 @@
 	}
 
 	function mentees() {
-		shell('<section class="zc-head plain"><span class="zc-eyebrow">Mentor</span><h1>My <em>mentees</em></h1><p>Set sessions, keep in touch and review work.</p>' + (me.manager ? '<p class="zc-fine" style="text-align:left"><a href="#manage" data-go="manage">Open the programme dashboard</a></p>' : '') + '</section><div id="zc-ml"><div class="zc-boot"><span class="zc-spin"></span></div></div>', { wide: true });
+		shell('<section class="zc-head plain"><span class="zc-eyebrow">Mentor</span><h1>My <em>mentees</em></h1><p>Set sessions, keep in touch and review work.</p>' + (me.manager ? '<p class="zc-fine" style="text-align:left"><a href="#manage" data-go="manage">Open the programme dashboard</a></p>' : '') + '</section><div id="zc-ml"><div class="zc-boot"><span class="zc-spin"></span></div></div>', { wide: true, partners: true });
 		api('mentees').then(function (list) {
 			var now = Date.now() / 1000, todo = [];
 			if (me.pending) { todo.push('<a href="#review" data-jump="review"><b>' + me.pending + '</b> piece' + (me.pending === 1 ? '' : 's') + ' of work waiting for your review</a>'); }
@@ -442,11 +479,11 @@
 			});
 			var html = '<section class="zc-card zc-todo' + (todo.length ? '' : ' ok') + '"><h3>' + (todo.length ? 'Needs your action' : 'All clear') + '</h3>' + (todo.length ? '<ul>' + todo.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>' : '<p class="zc-muted">Nothing needs your attention right now.</p>') + '</section>';
 			html += list.length ? list.map(menteeCard).join('') : '<div class="zc-card zc-empty"><h3>No mentees yet</h3><p>When a mentee is assigned to you, they appear here and you get an email.</p></div>';
-			html += '<section class="zc-card zc-tips"><h3>Mentor guide</h3><ol>' + GUIDE.map(function (g) { return '<li>' + esc(g) + '</li>'; }).join('') + '</ol></section>';
-			html += '<section class="zc-card"><h3>My availability</h3><form id="zc-ms" novalidate><div class="zc-r2"><label>Mentees I can take<input name="capacity" type="number" min="0" max="20" value="' + esc(me.capacity || 0) + '"></label>' +
+			html += '<section class="zc-card zc-tips zc-good"><details' + (list.length ? '' : ' open') + '><summary>Mentor guide</summary><ol>' + GUIDE.map(function (g) { return '<li>' + esc(g) + '</li>'; }).join('') + '</ol></details>';
+			html += '<details><summary>My availability and areas</summary><form id="zc-ms" novalidate><div class="zc-r2"><label>Mentees I can take<input name="capacity" type="number" min="0" max="20" value="' + esc(me.capacity || 0) + '"></label>' +
 				'<label>My usual Google Meet link<input name="meet" type="url" value="' + esc(me.meet || '') + '" placeholder="https://meet.google.com/…"></label></div>' +
 				'<p class="zc-q">Areas I mentor in</p><div class="zc-chips sm" data-chips="myareas">' + Object.keys(me.areas).map(function (k) { return '<label><input type="checkbox" value="' + k + '"' + ((me.myAreas || []).indexOf(k) > -1 ? ' checked' : '') + '><span>' + esc(String(me.areas[k].name).replace(/&amp;/g, '&')) + '</span></label>'; }).join('') + '</div>' +
-				'<label class="zc-check"><input type="checkbox" name="paused"' + (me.paused ? ' checked' : '') + '> Pause new mentees for now</label><p class="zc-msg" role="status"></p><button class="zc-btn ghost" type="submit">Save</button></form></section>';
+				'<label class="zc-check"><input type="checkbox" name="paused"' + (me.paused ? ' checked' : '') + '> Pause new mentees for now</label><p class="zc-msg" role="status"></p><button class="zc-btn ghost" type="submit">Save</button></form></details></section>';
 			$('#zc-ml').innerHTML = (me.manager ? '' : handy()) + html; bindHandy();
 			$$('[data-jump]').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); view = 'review'; history.replaceState(null, '', '#review'); render(); }; });
 			$$('.zc-mm').forEach(bindMentee);
@@ -469,11 +506,13 @@
 			'<a class="zc-btn sm wa" href="' + personWa(c.phone) + '" target="_blank" rel="noopener">WhatsApp</a></div>' +
 			'<div class="zc-mmeta">' + stepDots(c.steps) + '<span class="zc-muted">' + (c.cert ? 'Certificate issued' : (!c.active ? 'Welcome link not opened' : (d === null ? '' : 'Active ' + (d === 0 ? 'today' : d + ' day' + (d === 1 ? '' : 's') + ' ago')))) + '</span></div>' +
 			(c.growth || c.help ? '<details class="zc-sent"><summary>Their profile</summary>' + (c.growth ? '<p><b>Hopes to get:</b> ' + nl(c.growth) + '</p>' : '') + (c.help ? '<p><b>May find hard:</b> ' + nl(c.help) + '</p>' : '') + '</details>' : '') +
-			'<div class="zc-sessf"><small>' + (future ? 'Next session: <b>' + esc(when(c.session, true)) + '</b>' : 'No session set') + '</small><div class="zc-r2"><label>Date and time <small>(your time)</small><input type="datetime-local" name="ts" value="' + esc(future ? localInput(c.session) : '') + '"></label>' +
+			'<p class="zc-sline">' + (future ? 'Next session <b>' + esc(when(c.session, true)) + '</b>' : '<span class="zc-muted">No session set yet</span>') + '</p>' +
+			'<details class="zc-fold"' + (future ? '' : ' open') + '><summary>' + (future ? 'Change session or send a new link' : 'Set the next session') + '</summary>' +
+			'<div class="zc-sessf"><div class="zc-r2"><label>Date and time <small>(your time)</small><input type="datetime-local" name="ts" value="' + esc(future ? localInput(c.session) : '') + '"></label>' +
 			'<label>Meet link<input type="url" name="meet" value="' + esc(c.meet || me.meet || '') + '" placeholder="https://meet.google.com/…"></label></div>' +
 			'<p class="zc-msg" role="status"></p><div class="zc-row"><button class="zc-btn ghost sm" data-a="resend">' + (c.active ? 'New login link' : 'Resend welcome link') + '</button>' +
 			(d !== null && d > 14 && !c.cert ? '<button class="zc-btn ghost sm" data-a="nudge">Nudge</button>' : '') +
-			'<button class="zc-btn sm" data-a="session">Save session &amp; tell mentee</button></div></div></article>';
+			'<button class="zc-btn sm" data-a="session">Save session &amp; tell mentee</button></div></div></details></article>';
 	}
 
 	function bindMentee(card) {
@@ -672,15 +711,17 @@
 		return '<article class="zc-card zc-mm" id="pm' + c.id + '" data-card data-id="' + c.id + '"><div class="zc-mrow"><div class="zc-av">' + esc(c.first.charAt(0)) + '</div><div><b>' + esc(c.name) + '</b>' + (c.minor ? ' <span class="zc-badge fix">Under 18</span>' : '') + (c.partner ? ' <span class="zc-badge done">Ground partner</span>' : '') +
 			'<small>' + esc(c.areaName || 'Profile not confirmed yet') + (c.place ? ' · ' + esc(c.place) : '') + ' · +' + esc(c.phone) + '</small></div>' +
 			'<a class="zc-btn sm wa" href="' + personWa(c.phone) + '" target="_blank" rel="noopener">WhatsApp</a></div>' +
-			'<div class="zc-mmeta">' + stepDots(c.steps) + '<span class="zc-muted">' + (c.cert ? 'Certificate issued' : (!c.active ? 'Welcome link not opened' : (d === null ? '' : 'Active ' + (d === 0 ? 'today' : d + ' day' + (d === 1 ? '' : 's') + ' ago')))) + '</span></div>' +
+			'<div class="zc-mmeta">' + stepDots(c.steps) + '<span class="zc-muted">' + (c.cert ? 'Certificate issued' : (!c.active ? 'Welcome link not opened' : (d === null ? '' : 'Active ' + (d === 0 ? 'today' : d + ' day' + (d === 1 ? '' : 's') + ' ago')))) + (c.events ? ' · ' + c.events + ' event' + (c.events === 1 ? '' : 's') + ' attended' : '') + '</span></div>' +
 			'<label>Mentor' + mentorSelect(M, c.mentor, ' data-auto') + '</label><button data-op="assign" hidden></button>' +
-			'<div class="zc-sessf"><small>' + (future ? 'Next session: <b>' + esc(when(c.session, true)) + '</b>' : 'No session set') + '</small><div class="zc-r2"><label>Date and time <small>(your time)</small><input type="datetime-local" data-f="ts" value="' + esc(future ? localInput(c.session) : '') + '"></label>' +
+			'<p class="zc-sline">' + (future ? 'Next session <b>' + esc(when(c.session, true)) + '</b>' : '<span class="zc-muted">No session set yet</span>') + '</p>' +
+			'<details class="zc-fold"><summary>' + (future ? 'Change session, links and access' : 'Set a session, links and access') + '</summary>' +
+			'<div class="zc-sessf"><div class="zc-r2"><label>Date and time <small>(your time)</small><input type="datetime-local" data-f="ts" value="' + esc(future ? localInput(c.session) : '') + '"></label>' +
 			'<label>Meet link<input type="url" data-f="meet" value="' + esc(c.meet || c.defMeet || '') + '" placeholder="https://meet.google.com/…"></label></div></div>' +
-			'<p class="zc-msg" role="status"></p><div class="zc-row zc-acts"><button class="zc-btn sm" data-op="session" data-wa>Save session &amp; tell mentee</button>' +
+			'<div class="zc-row zc-acts"><button class="zc-btn sm" data-op="session" data-wa>Save session &amp; tell mentee</button>' +
 			'<button class="zc-btn ghost sm" data-op="resend" data-wa>' + (c.active ? 'New login link' : 'Resend welcome link') + '</button>' +
 			(d !== null && d > 14 && !c.cert ? '<button class="zc-btn ghost sm" data-op="nudge" data-wa>Nudge</button>' : '') +
 			(c.cert && !c.partner ? '<button class="zc-btn ghost sm" data-op="partner">Make ground partner</button>' : '') +
-			'<button class="zc-btn ghost sm danger" data-op="delete" data-confirm="Permanently delete ' + esc(c.name) + ' and all their work? This cannot be undone.">Delete</button></div></article>';
+			'<button class="zc-btn ghost sm danger" data-op="delete" data-confirm="Permanently delete ' + esc(c.name) + ' and all their work? This cannot be undone.">Delete</button></div></details><p class="zc-msg" role="status"></p></article>';
 	}
 
 	function prCard(x, M) {
@@ -715,7 +756,9 @@
 			html += '<div class="zc-grid2">' + Object.keys(R.by).map(function (dim) {
 				var vals = R.by[dim], ks = Object.keys(vals);
 				return '<section class="zc-card"><h3>By ' + esc(dim.toLowerCase()) + '</h3>' + (ks.length ? '<table class="zc-tbl"><thead><tr><th>' + esc(dim) + '</th><th>Mentees</th><th>Certified</th></tr></thead><tbody>' + ks.map(function (k) { return '<tr><td>' + esc(k) + '</td><td>' + vals[k][0] + '</td><td>' + vals[k][1] + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="zc-muted">No mentees yet.</p>') + '</section>';
-			}).join('') + '</div><p class="zc-fine">Baseline and end-of-programme answers (confidence, income activity, community project) are in the CSV.</p>';
+			}).join('') + '</div>';
+				html += '<section class="zc-card"><h3>Events</h3>' + (R.events && R.events.length ? '<table class="zc-tbl"><thead><tr><th>Event</th><th>Date</th><th>Registered</th><th>Attended</th></tr></thead><tbody>' + R.events.map(function (e) { return '<tr><td>' + esc(e.title) + '<br><small class="zc-muted">' + esc(e.kind + ' · ' + e.format) + '</small></td><td>' + esc(e.when) + '</td><td>' + e.registered + '</td><td>' + e.attended + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="zc-muted">Attendance appears here once events have taken place and been marked.</p>') + '</section>';
+				html += '<p class="zc-fine">Baseline and end-of-programme answers (confidence, income activity, community project) and events attended per mentee are in the CSV.</p>';
 			$('#zc-rp').innerHTML = html;
 			$('#zc-csv').onclick = function () {
 				var q = function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
@@ -758,11 +801,289 @@
 			'<p class="zc-msg" role="status"></p><button class="zc-btn ' + (c ? 'ghost ' : '') + 'sm" data-op="save_cohort">' + (c ? 'Save' : 'Add cohort') + '</button></section>';
 	}
 
+	/* ---------------- Events (members) ---------------- */
+
+	function dateTile(ts) {
+		var d = new Date(ts * 1000);
+		return '<time class="zc-dtile" datetime="' + d.toISOString() + '"><b>' + d.getDate() + '</b>' + d.toLocaleDateString('en-GB', { month: 'short' }) + '</time>';
+	}
+	function localWhen(e) {
+		if (!e.start) { return ''; }
+		var o = { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' };
+		var s = new Date(e.start * 1000).toLocaleString('en-GB', o);
+		if (e.end) { s += '–' + new Date(e.end * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); }
+		return s;
+	}
+	function whereText(e) { return e.format === 'online' ? 'Online' : (e.format === 'hybrid' ? e.place + ' and online' : e.place); }
+	function sameZone(e) { try { return Intl.DateTimeFormat().resolvedOptions().timeZone === e.tz; } catch (x) { return false; } }
+
+	function eventRow(e, past) {
+		var act = '';
+		if (past) {
+			act = e.attended ? '<span class="zc-badge done">You attended</span>' : (e.going ? '<span class="zc-badge">Registered</span>' : '');
+		} else if (e.status === 'cancelled') {
+			act = '<span class="zc-badge fix">Cancelled</span>';
+		} else if (e.going) {
+			act = (e.link ? '<a class="zc-btn sm" href="' + esc(e.link) + '" target="_blank" rel="noopener">Join link</a>' : '') + '<button class="zc-btn ghost sm" data-rsvp="0">Cancel my place</button>';
+		} else if (e.full) {
+			act = '<span class="zc-badge">Fully booked</span>';
+		} else {
+			act = '<button class="zc-btn sm" data-rsvp="1">I’ll be there</button>';
+		}
+		return '<article class="zc-ev' + (past ? ' past' : '') + '" data-ev="' + e.id + '">' + dateTile(e.start) + '<div class="zc-evb"><span class="zc-stage">' + esc(e.kindName) + '</span><h3>' + esc(e.title) + '</h3>' +
+			'<p class="zc-muted">' + esc(localWhen(e)) + (sameZone(e) ? '' : ' <small>(your time)</small>') + ' · ' + esc(whereText(e)) + '</p>' +
+			(!past && e.summary ? '<p class="zc-evs">' + esc(e.summary) + '</p>' : '') +
+			(!past && e.going ? '<p class="zc-fine zc-l">' + (e.format === 'in_person' ? 'Your place is saved. See you there.' : (e.link ? 'Your place is saved. Use the join link at the time of the event.' : 'Your place is saved. We will send the join link on WhatsApp.')) + '</p>' : '') +
+			'<p class="zc-msg" role="status"></p></div><div class="zc-evc">' + act + '</div></article>';
+	}
+
+	function events() {
+		shell(head(me.mentee ? 'Seedling to Canopy' : 'Mentor', 'Programme <em>events</em>', 'Webinars, clinics and field days for the cohort. Times show in your own time zone.') + loading('zc-evl'), { partners: true });
+		var my = ++seq;
+		api('events').then(function (E) {
+			if (my !== seq) { return; }
+			var html = '<section class="zc-card zc-evlist"><h3>Coming up</h3>' + (E.upcoming.length ? E.upcoming.map(function (e) { return eventRow(e, false); }).join('') : '<p class="zc-muted">No events are scheduled yet. New dates appear here and are shared on WhatsApp.</p>') + '</section>';
+			if (E.past.length) {
+				html += '<details class="zc-card zc-evlist zc-past"><summary><h3>Earlier events</h3><span class="zc-muted">' + (me.mentee ? E.attended + ' attended' : E.past.length + ' events') + '</span></summary>' + E.past.map(function (e) { return eventRow(e, true); }).join('') + '</details>';
+			}
+			$('#zc-evl').innerHTML = html;
+			bindRsvp($('#zc-evl'), function () { events(); });
+		}).catch(function (err) { failed('zc-evl', err); });
+	}
+
+	function bindRsvp(scope, after) {
+		$$('[data-rsvp]', scope).forEach(function (b) {
+			b.onclick = function () {
+				var row = b.closest('[data-ev]'), label = b.textContent, going = b.getAttribute('data-rsvp') === '1';
+				busy(b, true, label);
+				api('events/' + row.getAttribute('data-ev') + '/rsvp', { body: { going: going ? 1 : 0 } })
+					.then(function () { toast(going ? 'Your place is saved.' : 'Your place has been cancelled.'); after(); })
+					.catch(function (err) { busy(b, false, label); msg($('.zc-msg', row), err.message); });
+			};
+		});
+	}
+
+	/* The next event on the mentee's home page: one quiet line. */
+	function nextEventCard() {
+		return '<div id="zc-nextev"></div>';
+	}
+	function fillNextEvent() {
+		var el = $('#zc-nextev');
+		if (!el) { return; }
+		api('events').then(function (E) {
+			var e = E.upcoming.filter(function (x) { return x.status !== 'cancelled'; })[0];
+			if (!e || !$('#zc-nextev')) { return; }
+			el.outerHTML = '<section class="zc-card zc-next" data-ev="' + e.id + '">' + dateTile(e.start) + '<div><small>Next event</small><b>' + esc(e.title) + '</b><span class="zc-muted">' + esc(localWhen(e)) + ' · ' + esc(whereText(e)) + '</span></div>' +
+				(e.going ? '<span class="zc-badge done">You’re going</span>' : '') + '<button class="zc-btn ghost sm" data-go2="events">' + (e.going ? 'Details' : 'See events') + '</button></section>';
+			var b = $('[data-go2]'); if (b) { b.onclick = function () { go('events'); }; }
+		}).catch(function () {});
+	}
+
+	/* ---------------- Events (manager) ---------------- */
+
+	var evShow = 'upcoming', evEdit = 0, EV = null;
+	function manageEvents() {
+		shell(head('Programme', 'Programme <em>events</em>', 'Plan webinars, clinics and field days, take registrations and record who attended.', '<div class="zc-row zc-headacts"><div class="zc-seg sm"><button data-es="upcoming" class="' + (evShow === 'upcoming' ? 'on' : '') + '">Upcoming</button><button data-es="past" class="' + (evShow === 'past' ? 'on' : '') + '">Past</button><button data-es="drafts" class="' + (evShow === 'drafts' ? 'on' : '') + '">Drafts</button></div><button class="zc-btn sm" id="zc-evnew">New event</button></div>') + loading('zc-me'), { wide: true });
+		$$('[data-es]').forEach(function (b) { b.onclick = function () { evShow = b.getAttribute('data-es'); evEdit = 0; manageEvents(); }; });
+		$('#zc-evnew').onclick = function () { evEdit = -1; paintEvents(); var f = $('#evform'); if (f) { f.scrollIntoView({ behavior: 'smooth', block: 'start' }); $('[data-f=title]', f).focus(); } };
+		var my = ++seq;
+		api('manage/events').then(function (R) { if (my !== seq) { return; } EV = R; paintEvents(); jump(); }).catch(function (err) { failed('zc-me', err); });
+	}
+
+	function paintEvents() {
+		var R = EV, list = R[evShow] || [], html = '';
+		var editing = evEdit === -1 ? null : list.filter(function (e) { return e.id === evEdit; })[0];
+		if (evEdit === -1 || editing) { html += eventForm(editing || null); list = list.filter(function (e) { return e.id !== evEdit; }); }
+		html += list.length ? '<section class="zc-card zc-evlist">' + list.map(manageRow).join('') + '</section>' :
+			(evEdit ? '' : '<div class="zc-card zc-empty"><h3>' + { upcoming: 'No upcoming events', past: 'No past events yet', drafts: 'No drafts' }[evShow] + '</h3><p>' + (evShow === 'upcoming' ? 'Add the next webinar, grants clinic or field day with <b>New event</b>.' : (evShow === 'drafts' ? 'Events saved as drafts are kept here, out of members’ sight.' : 'Events appear here once their date has passed.')) + '</p></div>');
+		$('#zc-me').innerHTML = html + '<p class="zc-fine">Public events also appear on the mentorship page through the <code>[canopy_events]</code> shortcode.</p>';
+		$$('[data-edit]').forEach(function (b) { b.onclick = function () { evEdit = +b.getAttribute('data-edit'); paintEvents(); var f = $('#evform'); if (f) { f.scrollIntoView({ block: 'start' }); } }; });
+		$$('[data-roster]').forEach(function (b) { b.onclick = function () { roster(+b.getAttribute('data-roster'), b.closest('[data-ev]')); }; });
+		$$('[data-invite]').forEach(function (b) { b.onclick = function () { shareInvite(R, +b.getAttribute('data-invite'), b); }; });
+		var f = $('#evform'); if (f) { bindEventForm(f); }
+	}
+
+	function audNames(R, aud) { return aud.map(function (a) { return R.audiences[a]; }).join(', '); }
+
+	function manageRow(e) {
+		var R = EV, badge = e.status === 'cancelled' ? '<span class="zc-badge fix">Cancelled</span>' : (e.status === 'draft' ? '<span class="zc-badge">Draft</span>' : '');
+		var count = e.past ? '<b>' + e.attN + '</b> attended · ' + e.count + ' registered' : '<b>' + e.count + '</b>' + (e.cap ? ' of ' + e.cap : '') + ' registered';
+		return '<article class="zc-ev" data-ev="' + e.id + '" id="ev' + e.id + '">' + dateTile(e.start) + '<div class="zc-evb"><span class="zc-stage">' + esc(e.kindName) + '</span> ' + badge + '<h3>' + esc(e.title) + '</h3>' +
+			'<p class="zc-muted">' + esc(e.whenText) + '<br>' + esc(whereText(e)) + ' · For ' + esc(audNames(R, e.aud).toLowerCase()) + '</p><p class="zc-evcount">' + count + '</p><p class="zc-msg" role="status"></p><div class="zc-roster"></div></div>' +
+			'<div class="zc-evc"><button class="zc-btn ghost sm" data-roster="' + e.id + '">' + (e.past ? 'Attendance' : 'Who’s coming') + '</button>' + (e.past ? '' : '<button class="zc-btn ghost sm" data-invite="' + e.id + '">Share invite</button>') + '<button class="zc-btn ghost sm" data-edit="' + e.id + '">Edit</button></div></article>';
+	}
+
+	function shareInvite(R, id, b) {
+		var e = [].concat(R.upcoming, R.drafts).filter(function (x) { return x.id === id; })[0];
+		if (!e) { return; }
+		var t = '*' + e.title + '*\n' + e.whenText + '\n' + whereText(e) + (e.summary ? '\n\n' + e.summary : '') + '\n\n' + (e.reg === 'form' && e.regUrl ? 'Register: ' + e.regUrl : (e.aud.indexOf('public') > -1 && e.reg === 'whatsapp' ? 'Reply to this message to register.' : 'Save your place in My Canopy: ' + C.app + '#events')) + '\n\nSeedling to Canopy · Zingira Pesa';
+		window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener');
+		msg($('.zc-msg', b.closest('[data-ev]')), 'WhatsApp has opened with the invitation: choose the chat or group.', true);
+	}
+
+	function opt(map, val) { return Object.keys(map).map(function (k) { return '<option value="' + esc(k) + '"' + (k === val ? ' selected' : '') + '>' + esc(map[k]) + '</option>'; }).join(''); }
+
+	function eventForm(e) {
+		var R = EV, L = (e && e.localIn) || { date: '', from: '17:00', to: '18:00' }, fmt = e ? e.format : 'online', aud = e ? e.aud : ['mentees', 'mentors'], reg = e ? e.reg : 'app';
+		return '<section class="zc-card zc-evform" data-card id="evform" data-id="' + (e ? e.id : '') + '"><div class="zc-step-h"><h3>' + (e ? 'Edit event' : 'New event') + '</h3><button class="zc-x" data-cancel aria-label="Close">×</button></div>' +
+			'<label>Title<input data-f="title" value="' + esc(e ? e.title : '') + '" placeholder="e.g. February webinar: Pricing what nature gives"></label>' +
+			'<div class="zc-r2"><label>Type<select data-f="kind">' + opt(R.kinds, e ? e.kind : 'webinar') + '</select></label><label>Format<select data-f="format">' + opt(R.formats, fmt) + '</select></label></div>' +
+			'<div class="zc-r3"><label>Date<input type="date" data-f="date" value="' + esc(L.date) + '"></label><label>Starts<input type="time" data-f="from" value="' + esc(L.from) + '"></label><label>Ends<input type="time" data-f="to" value="' + esc(L.to) + '"></label></div>' +
+			'<label>Time zone <small>(the time above is in this zone; members see it in their own)</small><select data-f="tz">' + opt(R.zones, e ? e.tz : R.tz) + '</select></label>' +
+			'<label class="zc-ifplace">Venue<input data-f="place" value="' + esc(e ? e.place : '') + '" placeholder="Venue, town and county"></label>' +
+			'<label class="zc-iflink">Join link <small>(shown only to members who say they are coming)</small><input type="url" data-f="link" value="' + esc(e ? e.link : '') + '" placeholder="https://meet.google.com/…"></label>' +
+			'<label>Short description <small>(optional)</small><textarea data-f="summary" rows="2" maxlength="600">' + esc(e ? e.summary : '') + '</textarea></label>' +
+			'<p class="zc-q">Who it is for</p><div class="zc-chips sm" data-chips="aud">' + Object.keys(R.audiences).map(function (k) { return '<label><input type="checkbox" value="' + k + '"' + (aud.indexOf(k) > -1 ? ' checked' : '') + '><span>' + esc(R.audiences[k]) + '</span></label>'; }).join('') + '</div>' +
+			'<div class="zc-r2"><label>Registration<select data-f="reg"><option value="app"' + (reg === 'app' ? ' selected' : '') + '>Members save a place in My Canopy</option><option value="whatsapp"' + (reg === 'whatsapp' ? ' selected' : '') + '>My Canopy, and the public on WhatsApp</option><option value="form"' + (reg === 'form' ? ' selected' : '') + '>My Canopy, and the public on a form</option></select></label>' +
+			'<label>Places <small>(0 for no limit)</small><input type="number" min="0" data-f="cap" value="' + esc(e ? e.cap : 0) + '"></label></div>' +
+			'<label class="zc-ifform">Registration form link<input type="url" data-f="regurl" value="' + esc(e ? e.regUrl : '') + '" placeholder="https://forms.gle/…"></label>' +
+			'<div class="zc-r2"><label>Status<select data-f="state"><option value="live"' + (!e || e.status === 'live' ? ' selected' : '') + '>Published</option><option value="draft"' + (e && e.status === 'draft' ? ' selected' : '') + '>Draft (managers only)</option><option value="cancelled"' + (e && e.status === 'cancelled' ? ' selected' : '') + '>Cancelled</option></select></label>' +
+			'<label>Registered outside My Canopy <small>(WhatsApp, form)</small><input type="number" min="0" data-f="ext" value="' + esc(e ? e.ext : 0) + '"></label></div>' +
+			'<label>Notes for the team <small>(not shown to members)</small><textarea data-f="note" rows="2">' + esc(e ? e.note : '') + '</textarea></label>' +
+			'<p class="zc-msg" role="status"></p><div class="zc-row zc-acts">' + (e ? '<button class="zc-btn ghost sm danger" data-del>Delete</button>' : '') + '<span class="zc-sp"></span><button class="zc-btn ghost sm" data-cancel>Cancel</button><button class="zc-btn sm" data-save>' + (e ? 'Save changes' : 'Save event') + '</button></div></section>';
+	}
+
+	function bindEventForm(f) {
+		var sync = function () {
+			var fm = $('[data-f=format]', f).value, rg = $('[data-f=reg]', f).value;
+			$('.zc-ifplace', f).hidden = fm === 'online'; $('.zc-iflink', f).hidden = fm === 'in_person'; $('.zc-ifform', f).hidden = rg !== 'form';
+		};
+		$('[data-f=format]', f).onchange = sync; $('[data-f=reg]', f).onchange = sync; sync();
+		$$('[data-cancel]', f).forEach(function (b) { b.onclick = function () { evEdit = 0; paintEvents(); }; });
+		var m = $('.zc-msg', f), id = f.getAttribute('data-id');
+		var del = $('[data-del]', f);
+		if (del) {
+			del.onclick = function () {
+				if (!window.confirm('Delete this event and its attendance record? This cannot be undone.')) { return; }
+				api('manage/event', { body: { id: id, delete: 1 } }).then(function (r) { toast(r.message); evEdit = 0; manageEvents(); }).catch(function (err) { msg(m, err.message); });
+			};
+		}
+		$('[data-save]', f).onclick = function () {
+			var b = this, d = vals(f);
+			d.id = id; d.aud = $$('[data-chips=aud] input:checked', f).map(function (i) { return i.value; });
+			if (!d.title) { return msg(m, 'Give the event a title.'); }
+			if (!d.date || !d.from) { return msg(m, 'Enter the date and start time.'); }
+			if (!d.aud.length) { return msg(m, 'Choose who the event is for.'); }
+			busy(b, true, 'Saving…');
+			api('manage/event', { body: d }).then(function (r) {
+				toast(r.message); evEdit = 0;
+				evShow = r.event.status === 'draft' ? 'drafts' : (r.event.past ? 'past' : 'upcoming'); jumpTo = 'ev' + r.event.id; manageEvents();
+			}).catch(function (err) { busy(b, false, id ? 'Save changes' : 'Save event'); msg(m, err.message); });
+		};
+	}
+
+	function roster(id, row) {
+		var box = $('.zc-roster', row);
+		if (box.innerHTML) { box.innerHTML = ''; return; }
+		box.innerHTML = '<div class="zc-boot sm"><span class="zc-spin"></span></div>';
+		api('manage/event/' + id + '/roster').then(function (R) {
+			var e = R.event, P = R.people;
+			if (!P.length) { box.innerHTML = '<p class="zc-muted">No mentees or mentors are in the programme yet.</p>'; return; }
+			box.innerHTML = '<div class="zc-rost"><p class="zc-q">' + (e.past ? 'Tick who attended' : 'Members who saved a place are ticked') + '</p><ul>' + P.map(function (p) {
+				return '<li><label class="zc-check"><input type="checkbox" value="' + p.id + '"' + ((e.past ? p.present : p.going) ? ' checked' : '') + (e.past ? '' : ' disabled') + '> <span>' + esc(p.name) + '</span> <small class="zc-muted">' + esc(p.role) + (p.going ? ' · registered' : '') + '</small></label></li>';
+			}).join('') + '</ul>' + (e.past ? '<p class="zc-msg" role="status"></p><button class="zc-btn sm" data-att>Save attendance</button>' : '<p class="zc-fine zc-l">Attendance opens here once the event has started.</p>') + '</div>';
+			var s = $('[data-att]', box);
+			if (s) {
+				s.onclick = function () {
+					busy(s, true, 'Saving…');
+					api('manage/event/' + id + '/attendance', { body: { present: $$('input:checked', box).map(function (i) { return +i.value; }) } })
+						.then(function (r) { busy(s, false, 'Save attendance'); msg($('.zc-msg', box), r.message, true); var c = $('.zc-evcount', row); if (c) { c.innerHTML = '<b>' + r.event.attN + '</b> attended · ' + r.event.count + ' registered'; } })
+						.catch(function (err) { busy(s, false, 'Save attendance'); msg($('.zc-msg', box), err.message); });
+				};
+			}
+		}).catch(function (err) { box.innerHTML = '<p class="zc-msg">' + esc(err.message) + '</p>'; });
+	}
+
+	/* ---------------- Partners and supporters (manager) ---------------- */
+
+	var pEdit = 0, PT = null;
+	function partnersView() {
+		shell(head('Programme', 'Partners and <em>supporters</em>', 'Organisations that fund, host or support the programme. Only those you switch on appear on the website.', '<div class="zc-row zc-headacts"><span></span><button class="zc-btn sm" id="zc-pnew">Add a partner</button></div>') + loading('zc-pt'), { wide: true });
+		$('#zc-pnew').onclick = function () { pEdit = -1; paintPartners(); var f = $('#pform'); if (f) { $('[data-f=name]', f).focus(); } };
+		var my = ++seq;
+		api('manage/partners').then(function (R) { if (my !== seq) { return; } PT = R; paintPartners(); }).catch(function (err) { failed('zc-pt', err); });
+	}
+
+	function paintPartners() {
+		var R = PT, shown = R.list.filter(function (p) { return p.show; }).length, html = '';
+		html += '<div class="zc-new zc-rule"><b>Only real partners.</b> List an organisation only when Zingira Pesa has actually worked with it, been funded by it or agreed terms with it, and it is happy to be named. Hidden and draft entries never appear on the website.</div>';
+		if (pEdit === -1) { html += partnerForm(null); }
+		html += R.list.length ? '<section class="zc-card zc-plist"><div class="zc-step-h"><h3>' + R.list.length + ' organisation' + (R.list.length === 1 ? '' : 's') + '</h3><span class="zc-muted">' + shown + ' shown on the website</span></div>' + R.list.map(function (p) { return pEdit === p.id ? partnerForm(p) : partnerRow(p); }).join('') + '</section>' :
+			'<div class="zc-card zc-empty"><h3>No partners yet</h3><p>Add funders, implementing partners, supporting companies, universities and media partners as agreements are made.</p></div>';
+		$('#zc-pt').innerHTML = html + '<p class="zc-fine">On the website, add the <code>[canopy_partners]</code> shortcode or the “Canopy partners and supporters” block where the strip should appear.</p>';
+		$$('[data-pedit]').forEach(function (b) { b.onclick = function () { pEdit = +b.getAttribute('data-pedit'); paintPartners(); }; });
+		$$('[data-pshow]').forEach(function (c) {
+			c.onchange = function () {
+				var row = c.closest('[data-pid]'), m = $('.zc-msg', row);
+				api('manage/partner', { body: { id: row.getAttribute('data-pid'), show: c.checked ? 1 : 0 } })
+					.then(function (r) { R.list = R.list.map(function (x) { return x.id === r.partner.id ? r.partner : x; }); partnersCache = null; paintPartners(); toast(r.message); })
+					.catch(function (err) { c.checked = !c.checked; msg(m, err.message); });
+			};
+		});
+		var f = $('#pform'); if (f) { bindPartnerForm(f); }
+	}
+
+	function logoMark(p) { return p.logo ? '<img src="' + esc(p.logo) + '" alt="">' : '<span class="zc-mono">' + esc(initials(p.name)) + '</span>'; }
+
+	function partnerRow(p) {
+		var state = p.draft ? '<span class="zc-badge open">Draft</span>' : (p.show ? '<span class="zc-badge done">On the website</span>' : '<span class="zc-badge">Hidden</span>');
+		return '<article class="zc-prow" data-pid="' + p.id + '"><div class="zc-plogo">' + logoMark(p) + '</div><div class="zc-pinfo"><b>' + esc(p.name) + '</b> ' + state + '<small>' + esc(p.typeName) + (p.link ? ' · ' + esc(p.link.replace(/^https?:\/\//, '').replace(/\/$/, '')) : '') + '</small>' + (p.line ? '<span class="zc-muted">' + esc(p.line) + '</span>' : '') + '<p class="zc-msg" role="status"></p></div>' +
+			'<div class="zc-pact"><label class="zc-switch" title="' + (p.draft ? 'Confirm the draft before showing it' : 'Show on the website') + '"><input type="checkbox" data-pshow' + (p.show ? ' checked' : '') + (p.draft ? ' disabled' : '') + '><span aria-hidden="true"></span><em>Show</em></label><button class="zc-btn ghost sm" data-pedit="' + p.id + '">Edit</button></div></article>';
+	}
+
+	function partnerForm(p) {
+		var R = PT;
+		return '<section class="zc-card zc-pform" id="pform" data-card data-id="' + (p ? p.id : '') + '"><div class="zc-step-h"><h3>' + (p ? 'Edit ' + esc(p.name) : 'Add a partner') + '</h3><button class="zc-x" data-pcancel aria-label="Close">×</button></div>' +
+			(p && p.note ? '<p class="zc-fb">' + esc(p.note) + '</p>' : '') +
+			'<div class="zc-r2"><label>Organisation name<input data-f="name" value="' + esc(p ? p.name : '') + '"></label><label>Kind of partner<select data-f="type"><option value="">Choose…</option>' + opt(R.types, p ? p.type : '') + '</select></label></div>' +
+			'<label>Website<input type="url" data-f="link" value="' + esc(p ? p.link : '') + '" placeholder="https://"></label>' +
+			'<label>One line about how they support the programme <small>(up to 140 characters)</small><input data-f="line" maxlength="140" value="' + esc(p ? p.line : '') + '"></label>' +
+			'<div class="zc-logoin"><div class="zc-plogo lg">' + (p ? logoMark(p) : '<span class="zc-mono">?</span>') + '</div><div><label class="zc-filebtn">Upload logo <small>(PNG, JPG or WebP, under 2 MB; a transparent PNG works best)</small><input type="file" accept="image/png,image/jpeg,image/webp" data-logo></label>' + (p && p.logo ? '<label class="zc-check"><input type="checkbox" data-f="logo_remove"> Remove the current logo</label>' : '') + '</div></div>' +
+			'<label>Internal note <small>(not shown publicly: agreement, contact, renewal date)</small><textarea data-f="note" rows="2">' + esc(p ? p.note : '') + '</textarea></label>' +
+			'<div class="zc-r2"><label>Order on the strip <small>(lower comes first)</small><input type="number" data-f="order" value="' + esc(p ? p.order : 0) + '"></label><span></span></div>' +
+			'<label class="zc-check"><input type="checkbox" data-f="confirmed"' + (p && !p.draft ? ' checked' : '') + '> We work with this organisation and they are happy to be named</label>' +
+			'<label class="zc-check"><input type="checkbox" data-f="show"' + (p && p.show ? ' checked' : '') + '> Show on the website and in My Canopy</label>' +
+			'<p class="zc-msg" role="status"></p><div class="zc-row zc-acts">' + (p ? '<button class="zc-btn ghost sm danger" data-pdel>Remove</button>' : '') + '<span class="zc-sp"></span><button class="zc-btn ghost sm" data-pcancel>Cancel</button><button class="zc-btn sm" data-psave>Save</button></div></section>';
+	}
+
+	function bindPartnerForm(f) {
+		var m = $('.zc-msg', f), id = f.getAttribute('data-id'), file = $('[data-logo]', f);
+		$$('[data-pcancel]', f).forEach(function (b) { b.onclick = function () { pEdit = 0; paintPartners(); }; });
+		file.onchange = function () { if (file.files[0]) { $('.zc-plogo.lg', f).innerHTML = '<img src="' + URL.createObjectURL(file.files[0]) + '" alt="">'; } };
+		var conf = $('[data-f=confirmed]', f), show = $('[data-f=show]', f);
+		var gate = function () { show.disabled = !conf.checked; if (!conf.checked) { show.checked = false; } };
+		conf.onchange = gate; gate();
+		var del = $('[data-pdel]', f);
+		if (del) {
+			del.onclick = function () {
+				if (!window.confirm('Remove this organisation from the list?')) { return; }
+				api('manage/partner', { body: { id: id, delete: 1 } }).then(function (r) { toast(r.message); pEdit = 0; partnersCache = null; partnersView(); }).catch(function (err) { msg(m, err.message); });
+			};
+		}
+		$('[data-psave]', f).onclick = function () {
+			var b = this, d = vals(f), fd = new FormData();
+			if (!d.name) { return msg(m, 'Enter the organisation’s name.'); }
+			if (!d.type) { return msg(m, 'Choose what kind of partner this is.'); }
+			if (d.link && !/^https?:\/\//i.test(d.link)) { d.link = 'https://' + d.link; }
+			Object.keys(d).forEach(function (k) { fd.append(k, d[k] === '' ? '' : d[k]); });
+			fd.append('id', id);
+			if (file.files[0]) { if (file.files[0].size > 2 * 1048576) { return msg(m, 'The logo is larger than 2 MB.'); } fd.append('logo', file.files[0]); }
+			busy(b, true, 'Saving…');
+			api('manage/partner', { body: fd }).then(function (r) { toast(r.message); pEdit = 0; partnersCache = null; partnersView(); })
+				.catch(function (err) { busy(b, false, 'Save'); msg(m, err.message); });
+		};
+	}
+
 	/* ---------------- Router ---------------- */
 
 	function render() {
 		if (!me) { return login(); }
 		if (me.needpass) { var sk = 0; try { sk = +localStorage.getItem('zc_skip_pw') || 0; } catch (x) {} if (Date.now() - sk > 14 * 864e5) { return setPassword(); } }
+		if (view === 'events' && (me.mentee || me.reviewer)) {
+			if (!me.reviewer && (!me.area || editProfile)) { return profile(); }
+			return me.manager ? manageEvents() : events();
+		}
+		if (view === 'partners' && me.manager) { return partnersView(); }
 		if (me.reviewer && (!me.mentee || view !== 'home')) {
 			if (view === 'home') { view = me.manager ? 'manage' : 'mentees'; }
 			if (me.manager) {
@@ -776,6 +1097,12 @@
 		if (!me.area || editProfile) { return profile(); }
 		return home();
 	}
+
+	/* Links such as …/canopy/#events, and the Back button, switch the screen. */
+	window.addEventListener('hashchange', function () {
+		var v = VIEWS[location.hash] || (location.hash ? '' : 'home');
+		if (me && v && v !== view) { view = v; evEdit = 0; pEdit = 0; render(); }
+	});
 
 	if (C.w) { welcomeLink(); return; }
 	if (!C.logged) { login(); return; }
