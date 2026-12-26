@@ -3,7 +3,7 @@
    four-dot eyebrow, Fraunces heading with a gold italic close, lead on the right. */
 .zcp-sec.zcp-sec{
 	--zcp-ink:var(--ink,#11303F);--zcp-body:var(--body,#3D525F);--zcp-mute:var(--mute,#647884);--zcp-line:var(--line,#E3EAEC);
-	--zcp-paper:var(--paper,#FBFAF6);--zcp-life:var(--life,#2E9A4D);--zcp-life-d:var(--life-d,#1B6A35);--zcp-gold:var(--gold,#D2A343);
+	--zcp-paper:var(--paper,#FBFAF6);--zcp-life:#22803F;--zcp-life-d:var(--life-d,#1B6A35);--zcp-gold:var(--gold,#D2A343);
 	--zcp-water:var(--water,#1B76BD);--zcp-air:var(--air,#56B4E5);--zcp-soil:var(--soil,#A35F2C);
 	--zcp-hf:var(--hf,'Fraunces',Georgia,'Times New Roman',serif);--zcp-bf:var(--bf,'Manrope',system-ui,-apple-system,'Segoe UI',sans-serif);
 	position:relative;display:block;margin:0;padding:112px 0;background:#fff;color:var(--zcp-body);font-family:var(--zcp-bf);font-size:17px;line-height:1.6;text-align:left

@@ -396,3 +396,25 @@ code{font-size:13px;background:var(--paper);border:1px solid var(--line);border-
 .zc-tbl td{word-break:normal;overflow-wrap:break-word;hyphens:auto}
 @media(max-width:400px){.zc-grid2{grid-template-columns:1fr}}
 .zc-mm>.zc-msg:empty,.zc-ev .zc-msg:empty,.zc-pinfo .zc-msg:empty{min-height:0;margin:0}
+
+/* v1.6.2 accessibility pass: WCAG AA contrast and 34px+ tap targets */
+.zc-btn{background:#22803F;box-shadow:0 8px 20px rgba(34,128,63,.22)}
+.zc-btn:hover{background:var(--life-d)}
+.zc-btn.ghost{background:#fff}
+.zc-btn.wa{background:#167A3E}
+.zc-btn.wa:hover{background:#11612F}
+.zc-wa{background:#167A3E}
+.zc-badge.wait{color:#155E99}
+.zc-head.plain h1 em,.zc-card h2 em,.zc-card h3 em,.zc-auth h2 em,.zc-compass h2 em{color:#8C6A1C}
+.zc-brand{display:inline-flex;align-items:center;min-height:40px}
+.zc-link{min-height:36px;padding:8px 2px}
+.zc-link.light{min-height:36px;padding:6px 0;display:inline-flex;align-items:center}
+.zc-x{min-width:40px;min-height:40px;display:grid;place-items:center}
+details>summary{min-height:38px;display:flex;align-items:center}
+.zc-past summary{min-height:44px}
+.zc-chips span{padding:10px 14px}
+.zc-chips.sm span{padding:9px 12px}
+.zc-check{min-height:38px}
+.zc-todo li a,.zc-fine a{display:inline-block;padding:8px 0}
+.zc-hl{scroll-margin-top:80px}
+.zc-step.locked{opacity:1;background:#F6F7F4;box-shadow:none}.zc-step.locked h3{color:var(--ink2)}

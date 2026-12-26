@@ -3,7 +3,7 @@
 WordPress plugin for Seedling to Canopy, Zingira Pesa's youth mentorship programme (My Canopy at zingirapesa.com/canopy/).
 
 - Plugin source: this folder
-- Installable zip: `dist/zingira-canopy.zip` (version 1.6.1)
+- Installable zip: `dist/zingira-canopy.zip` (version 1.6.2)
 
 ## 1.6.0
 
@@ -17,3 +17,8 @@ WordPress plugin for Seedling to Canopy, Zingira Pesa's youth mentorship program
 - The public `[canopy_events]` and `[canopy_partners]` output is now a full page section that matches the zingirapesa.com rhythm: 1240px container, the same section padding at each breakpoint, a four-dot eyebrow and a left-aligned heading with a gold italic close, and the lead on the right. Two sections placed together share one band with a hairline between them.
 - New attributes on both: `eyebrow`, `intro`, and `empty` (a designed empty state with a single action). Put `|` in `title` to choose where the gold part starts.
 - Events show as two-column cards, or one wide row when there is a single event; partners show as a logo grid (six per row on desktop, two on phones).
+
+## 1.6.2
+
+- Accessibility pass: buttons, WhatsApp buttons, status badges, gold heading words on light cards, locked steps and the certificate seal now meet WCAG AA contrast; every tap target in My Canopy is at least 34 px (header logo, log out, close buttons, folding sections, chips, tick boxes, inline action links); the certificate sheet can be scrolled with the keyboard.
+- Copy: "cohort code" is used throughout (was "group code" and "join code" in places); the report heading reads "Mentee progress"; the certificate names the programme as "Seedling to Canopy".

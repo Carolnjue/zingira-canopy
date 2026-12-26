@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Zingira Canopy
  * Description:       Seedling to Canopy mentorship platform: applications, one-click acceptance, personal welcome links, mentee profiles, six 90-day pathways, mentor assignment and review, sessions, events and attendance, partners and supporters, certificates and sponsor reporting. Works alongside Pentarch Live Edit.
- * Version:           1.6.1
+ * Version:           1.6.2
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Pentarch Systems Solutions for Zingira Pesa
@@ -19,7 +19,7 @@ require_once __DIR__ . '/includes/extras.php';
 
 final class Zingira_Canopy {
 
-	const VERSION = '1.6.1';
+	const VERSION = '1.6.2';
 	const NS      = 'canopy/v1';
 	const WORK    = 'canopy_work';
 	const COHORT  = 'canopy_cohort';
@@ -701,7 +701,7 @@ final class Zingira_Canopy {
 <link rel="stylesheet" href="<?php echo esc_url( self::url( 'cert.css' ) ); ?>">
 </head><body>
 <div class="bar"><a href="<?php echo esc_url( home_url( '/' . self::BASE . '/' ) ); ?>">&larr; My Canopy</a><button onclick="window.print()">Download or print</button></div>
-<div class="sheet"><div class="c">
+<div class="sheet" tabindex="0" role="region" aria-label="Certificate"><div class="c">
 	<div class="side"><div class="s"><b>From Seedling<br><em>to Canopy</em></b><div class="stg">Seedling · Sapling · Canopy</div></div></div>
 	<div class="frame"></div>
 	<div class="main">
@@ -710,7 +710,7 @@ final class Zingira_Canopy {
 		<h1>Youth Mentorship Programme</h1>
 		<div class="to">This certifies that</div>
 		<div class="name"><?php echo esc_html( $u->display_name ); ?></div>
-		<div class="txt">has completed the 90-day <b>From Seedling to Canopy</b> mentorship programme<?php echo $aname ? ' in <b>' . esc_html( $aname ) . '</b>' : ''; ?><?php echo $final ? ', finishing with <i>' . esc_html( $final ) . '</i>' : ''; ?>.</div>
+		<div class="txt">has completed the 90-day <b>Seedling to Canopy</b> mentorship programme<?php echo $aname ? ' in <b>' . esc_html( $aname ) . '</b>' : ''; ?><?php echo $final ? ', finishing with <i>' . esc_html( $final ) . '</i>' : ''; ?>.</div>
 		<div class="row">
 			<div class="sig"><b><?php echo esc_html( $s['signer'] ); ?></b><?php echo esc_html( $s['role'] ); ?></div>
 			<div class="seal">90 DAYS<br>COMPLETED</div>

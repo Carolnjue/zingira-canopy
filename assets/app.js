@@ -153,9 +153,9 @@
 				'<p class="zc-msg" role="status">' + esc(note || '') + '</p><button class="zc-btn" type="submit">Log in</button>' +
 				'<div class="zc-lost"><button type="button" class="zc-btn ghost sm" id="zc-lost">Lost your link or password?</button>' +
 				'<div id="zc-lostf" hidden><label>Your full name<input id="zc-lostn" autocomplete="name"></label><a class="zc-btn sm wa" id="zc-losta" href="#" target="_blank" rel="noopener">Ask for a new link on WhatsApp</a><p class="zc-fine" style="text-align:left">We will send you a new personal link. Older links stop working.</p></div></div>' +
-				'<p class="zc-fine">New here? Accepted applicants receive a personal link on WhatsApp. <a href="' + esc(C.main) + '/mentorship/#apply" target="_blank" rel="noopener">Apply for the mentorship</a> · <a href="#" data-t="join">I have a group code</a></p></form>'
+				'<p class="zc-fine">New here? Accepted applicants receive a personal link on WhatsApp. <a href="' + esc(C.main) + '/mentorship/#apply" target="_blank" rel="noopener">Apply for the mentorship</a> · <a href="#" data-t="join">I have a cohort code</a></p></form>'
 				:
-				'<form id="zc-join" novalidate><h2 class="zc-h2">Join with a group code</h2><label>Group code<input name="code" required autocomplete="off" value="' + esc(C.code) + '" style="text-transform:uppercase"></label>' +
+				'<form id="zc-join" novalidate><h2 class="zc-h2">Join with a cohort code</h2><label>Cohort code<input name="code" required autocomplete="off" value="' + esc(C.code) + '" style="text-transform:uppercase"></label>' +
 				'<label>Your full name<input name="name" required autocomplete="name"></label>' +
 				'<label>WhatsApp number<input name="phone" type="tel" required autocomplete="tel" placeholder="+254 7…"></label>' +
 				'<label>Email <small>(optional)</small><input name="email" type="email" autocomplete="email"></label>' +
@@ -751,7 +751,7 @@
 		api('manage/report').then(function (R) {
 			if (my !== seq) { return; }
 			var keys = Object.keys(R.funnel), max = Math.max.apply(null, keys.map(function (k) { return R.funnel[k]; }).concat([1]));
-			var html = '<section class="zc-card"><div class="zc-step-h"><h3>Mentee journey</h3><button class="zc-btn sm" id="zc-csv">Download CSV</button></div>' +
+			var html = '<section class="zc-card"><div class="zc-step-h"><h3>Mentee progress</h3><button class="zc-btn sm" id="zc-csv">Download CSV</button></div>' +
 				keys.map(function (k) { var v = R.funnel[k]; return '<div class="zc-bar"><span>' + esc(k) + '</span><div><i style="width:' + Math.max(1, Math.round(v / max * 100)) + '%"></i><b>' + v + '</b></div></div>'; }).join('') + '</section>';
 			html += '<div class="zc-grid2">' + Object.keys(R.by).map(function (dim) {
 				var vals = R.by[dim], ks = Object.keys(vals);
@@ -784,7 +784,7 @@
 				'<div class="zc-r2">' + field('sender', 'Messages signed by') + field('from', 'Emails sent from', 'email', 'replies come here') + '</div>' +
 				'<div class="zc-r2">' + field('signer', 'Certificate signed by') + field('role', 'Signer’s title') + '</div>' +
 				'<p class="zc-msg" role="status"></p><button class="zc-btn" data-op="save_settings">Save settings</button></section>';
-			html += '<h2 class="zc-h2">Cohorts</h2><p class="zc-muted">New mentees join the newest cohort. Join codes are only for group sign-ups at ' + esc(S.joinUrl.replace(/^https?:\/\//, '')) + '; accepted applicants get a personal link.</p>' +
+			html += '<h2 class="zc-h2">Cohorts</h2><p class="zc-muted">New mentees join the newest cohort. Cohort codes are only for group sign-ups at ' + esc(S.joinUrl.replace(/^https?:\/\//, '')) + '; accepted applicants get a personal link.</p>' +
 				S.cohorts.map(function (c) { return cohortCard(c); }).join('') + cohortCard(null);
 			html += '<h2 class="zc-h2">Email</h2><section class="zc-card" data-card><p class="zc-muted">Alerts go to ' + esc(s.notify) + '.</p><p class="zc-msg" role="status"></p><button class="zc-btn ghost sm" data-op="testmail">Send a test email</button>' +
 				(S.log.length ? '<table class="zc-tbl" style="margin-top:14px"><thead><tr><th>When</th><th>To</th><th>Subject</th><th></th></tr></thead><tbody>' + S.log.map(function (l) { return '<tr><td>' + esc(l.when) + '</td><td>' + esc(l.to) + '</td><td>' + esc(l.subject) + '</td><td>' + (l.ok ? '<span class="zc-badge done">Sent</span>' : '<span class="zc-badge fix" title="' + esc(l.err) + '">Failed</span>') + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="zc-muted">No emails sent yet.</p>') + '</section>';
@@ -797,7 +797,7 @@
 	function cohortCard(c) {
 		return '<section class="zc-card" data-card id="' + (c ? 'co' + c.id : 'conew') + '" data-id="' + (c ? c.id : '') + '"><div class="zc-step-h"><h3>' + (c ? esc(c.title) : 'Add a cohort') + '</h3>' + (c ? '<span class="zc-muted">' + c.count + ' mentee' + (c.count === 1 ? '' : 's') + (c.newest ? ' · newest' : '') + '</span>' : '') + '</div>' +
 			'<label>Name<input data-f="title" value="' + esc(c ? c.title : '') + '" placeholder="e.g. 2027 Intake 1"></label>' +
-			'<div class="zc-r2"><label>Join code<input data-f="code" value="' + esc(c ? c.code : '') + '" placeholder="Created for you" style="text-transform:uppercase"></label><label>Start date<input type="date" data-f="start" value="' + esc(c ? c.start : '') + '"></label></div>' +
+			'<div class="zc-r2"><label>Cohort code<input data-f="code" value="' + esc(c ? c.code : '') + '" placeholder="Created for you" style="text-transform:uppercase"></label><label>Start date<input type="date" data-f="start" value="' + esc(c ? c.start : '') + '"></label></div>' +
 			'<p class="zc-msg" role="status"></p><button class="zc-btn ' + (c ? 'ghost ' : '') + 'sm" data-op="save_cohort">' + (c ? 'Save' : 'Add cohort') + '</button></section>';
 	}
 

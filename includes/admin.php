@@ -757,7 +757,7 @@ final class Zingira_Canopy_Admin {
 				}
 				$clash = get_posts( array( 'post_type' => Zingira_Canopy::COHORT, 'post_status' => 'any', 'numberposts' => 1, 'fields' => 'ids', 'meta_key' => '_zcan_code', 'meta_value' => $code, 'exclude' => $id ? array( $id ) : array() ) );
 				if ( $clash ) {
-					return new WP_Error( 'zcan', 'Another cohort already uses that join code.' );
+					return new WP_Error( 'zcan', 'Another cohort already uses that cohort code.' );
 				}
 				if ( $id ) {
 					wp_update_post( array( 'ID' => $id, 'post_title' => $title ) );
@@ -842,7 +842,7 @@ final class Zingira_Canopy_Admin {
 		<div class="wrap zc-wrap">
 			<h1>Programme report</h1>
 			<p>Live figures for sponsors and partners. <a class="button" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=zcan_export' ), 'zcan_export' ) ); ?>">Download CSV</a></p>
-			<h2>Mentee journey</h2>
+			<h2>Mentee progress</h2>
 			<table class="zc-t" style="max-width:760px"><tbody>
 			<?php foreach ( $funnel as $k => $v ) : ?>
 				<tr><td style="width:200px"><?php echo esc_html( $k ); ?></td><td><div style="display:flex;align-items:center;gap:10px"><div style="height:14px;border-radius:7px;background:#2e9a4d;width:<?php echo (int) round( $v / $max * 100 ); ?>%;min-width:4px"></div><b><?php echo (int) $v; ?></b></div></td></tr>
@@ -976,7 +976,7 @@ final class Zingira_Canopy_Admin {
 			$code = strtoupper( 'CAN' . wp_generate_password( 4, false ) );
 		}
 		wp_nonce_field( 'zcan_cohort', 'zcan_cohort_nonce' );
-		echo '<table class="form-table"><tr><th><label for="zc">Join code</label></th><td><input id="zc" name="zcan_code" value="' . esc_attr( $code ) . '" style="text-transform:uppercase"><p class="description">Only needed for group sign-ups. Accepted applicants get a personal link instead.</p></td></tr>';
+		echo '<table class="form-table"><tr><th><label for="zc">Cohort code</label></th><td><input id="zc" name="zcan_code" value="' . esc_attr( $code ) . '" style="text-transform:uppercase"><p class="description">Only needed for group sign-ups. Accepted applicants get a personal link instead.</p></td></tr>';
 		echo '<tr><th><label for="zst">Start date</label></th><td><input id="zst" type="date" name="zcan_start" value="' . esc_attr( $start ) . '"></td></tr></table>';
 	}
 
@@ -1029,7 +1029,7 @@ final class Zingira_Canopy_Admin {
 	}
 
 	public static function cohort_columns( $c ) {
-		return array( 'cb' => $c['cb'], 'title' => 'Cohort', 'zcode' => 'Join code', 'zstart' => 'Starts', 'zcount' => 'Mentees' );
+		return array( 'cb' => $c['cb'], 'title' => 'Cohort', 'zcode' => 'Cohort code', 'zstart' => 'Starts', 'zcount' => 'Mentees' );
 	}
 
 	public static function cohort_column( $col, $id ) {
